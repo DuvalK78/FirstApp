@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GéoQuiz — Carte du Monde Interactive</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- D3.js & TopoJSON -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #map-container {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      background: radial-gradient(circle at center, #13203b 0%, #090e1a 100%);
+    }
+
+    #map-container:active {
+      cursor: grabbing;
+    }
+
+    .country {
+      fill: #1e293b;
+      stroke: #334155;
+      stroke-width: 0.5px;
+      transition: fill 0.2s ease, stroke 0.2s ease;
+      cursor: pointer;
+    }
+
+    .country:hover {
+      fill: #3b82f6;
+      stroke: #93c5fd;
+      stroke-width: 0.8px;
+    }
+
+    .country.selected {
+      fill: #f59e0b;
+      stroke: #fde68a;
+      stroke-width: 1.1px;
+    }
+
+    .country.found {
+      fill: #10b981;
+      stroke: #6ee7b7;
+      stroke-width: 0.7px;
+    }
+
+    .country.found:hover {
+      fill: #059669;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+  <!-- Barre supérieure : Titre, Niveaux, Compteur -->
+  <header class="z-20 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">GéoQuiz</h1>
+        <p class="text-xs text-slate-400 hidden sm:block">Cliquez sur un pays pour le nommer</p>
+      </div>
+    </div>
+
+    <!-- Sélecteur de niveau -->
+    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="Niveau de difficulté">
+      <button id="btn-lvl-1" onclick="setLevel(1)" class="lvl-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow">
+        Niveau 1 <span class="hidden md:inline text-blue-200 font-normal">(1ère lettre)</span>
+      </button>
+      <button id="btn-lvl-2" onclick="setLevel(2)" class="lvl-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white">
+        Niveau 2 <span class="hidden md:inline text-slate-400 font-normal">(Tirets)</span>
+      </button>
+      <button id="btn-lvl-3" onclick="setLevel(3)" class="lvl-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white">
+        Niveau 3 <span class="hidden md:inline text-slate-400 font-normal">(Sans aide)</span>
+      </button>
+    </div>
+
+    <!-- Compteur -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
+        <span class="text-xs text-slate-400">Trouvés :</span>
+        <span id="found-count" class="text-sm font-bold text-emerald-400">0</span>
+        <span class="text-slate-600">/</span>
+        <span id="total-count" class="text-sm font-semibold text-slate-300">0</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
+        <span class="text-xs text-slate-400">Restants :</span>
+        <span id="remaining-count" class="text-sm font-bold text-amber-400">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Zone principale de la carte -->
+  <main class="relative flex-1 w-full overflow-hidden">
+    <!-- Chargement -->
+    <div id="loading-overlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-sm">
+      <div class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-sm text-slate-300 font-medium">Chargement de la carte du monde...</p>
+    </div>
+
+    <!-- Conteneur SVG -->
+    <div id="map-container" class="w-full h-full"></div>
+
+    <!-- Panneau de saisie flottant -->
+    <div id="answer-panel" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-md bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          Territoire sélectionné
+        </span>
+        <button onclick="closePanel()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors" title="Fermer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Indice (Niveaux 1 et 2) -->
+      <div id="hint-box" class="mb-3 px-3 py-2 bg-slate-800/80 border border-slate-700/80 rounded-xl text-center">
+        <p class="text-[11px] text-slate-400 mb-0.5">Indice</p>
+        <p id="hint-text" class="font-mono text-base sm:text-lg font-bold tracking-widest text-blue-300 break-words"></p>
+      </div>
+
+      <!-- Formulaire de réponse -->
+      <form id="answer-form" onsubmit="checkAnswer(event)" class="flex gap-2">
+        <input
+          id="country-input"
+          type="text"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="Entrez le nom du pays..."
+          class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all"
+        />
+        <button type="submit" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-all shadow-md shadow-blue-600/20">
+          Vérifier
+        </button>
+      </form>
+
+      <!-- Message de feedback -->
+      <p id="feedback-msg" class="mt-2 text-xs font-medium min-h-[1rem]"></p>
+    </div>
+
+    <!-- Notification toast de succès global -->
+    <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute bottom-6 left-1/2 -translate-x-1/2 z-20 bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-text">Bravo !</span>
+    </div>
+
+    <!-- Contrôles de Zoom (Bas droite) -->
+    <div class="absolute bottom-5 right-5 z-20 flex flex-col gap-2">
+      <button onclick="zoomIn()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Zoomer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+      </button>
+      <button onclick="zoomOut()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Dézoomer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+        </svg>
+      </button>
+      <button onclick="resetZoom()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Réinitialiser la vue">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <script>
+    // Dictionnaire complet des pays (ISO 3166-1 numérique -> Nom en français)
+    const COUNTRY_NAMES_FR = {
+      "004": "Afghanistan", "008": "Albanie", "010": "Antarctique", "012": "Algérie",
+      "024": "Angola", "031": "Azerbaïdjan", "032": "Argentine", "036": "Australie",
+      "040": "Autriche", "044": "Bahamas", "050": "Bangladesh", "051": "Arménie",
+      "056": "Belgique", "064": "Bhoutan", "068": "Bolivie", "070": "Bosnie-Herzégovine",
+      "072": "Botswana", "076": "Brésil", "084": "Belize", "090": "Îles Salomon",
+      "096": "Brunei", "100": "Bulgarie", "104": "Birmanie", "108": "Burundi",
+      "112": "Biélorussie", "116": "Cambodge", "120": "Cameroun", "124": "Canada",
+      "140": "République centrafricaine", "144": "Sri Lanka", "148": "Tchad",
+      "152": "Chili", "156": "Chine", "158": "Taïwan", "170": "Colombie",
+      "178": "République du Congo", "180": "République démocratique du Congo",
+      "188": "Costa Rica", "191": "Croatie", "192": "Cuba", "196": "Chypre",
+      "203": "Tchéquie", "204": "Bénin", "208": "Danemark", "214": "République dominicaine",
+      "218": "Équateur", "222": "Salvador", "226": "Guinée équatoriale", "231": "Éthiopie",
+      "232": "Érythrée", "233": "Estonie", "238": "Îles Malouines", "242": "Fidji",
+      "246": "Finlande", "250": "France", "260": "Terres australes françaises",
+      "262": "Djibouti", "266": "Gabon", "268": "Géorgie", "270": "Gambie",
+      "275": "Palestine", "276": "Allemagne", "288": "Ghana", "300": "Grèce",
+      "304": "Groenland", "320": "Guatemala", "324": "Guinée", "328": "Guyana",
+      "332": "Haïti", "340": "Honduras", "348": "Hongrie", "352": "Islande",
+      "356": "Inde", "360": "Indonésie", "364": "Iran", "368": "Irak",
+      "372": "Irlande", "376": "Israël", "380": "Italie", "384": "Côte d'Ivoire",
+      "388": "Jamaïque", "392": "Japon", "398": "Kazakhstan", "400": "Jordanie",
+      "404": "Kenya", "408": "Corée du Nord", "410": "Corée du Sud", "414": "Koweït",
+      "417": "Kirghizistan", "418": "Laos", "422": "Liban", "426": "Lesotho",
+      "428": "Lettonie", "430": "Liberia", "434": "Libye", "440": "Lituanie",
+      "442": "Luxembourg", "450": "Madagascar", "454": "Malawi", "458": "Malaisie",
+      "466": "Mali", "478": "Mauritanie", "484": "Mexique", "496": "Mongolie",
+      "498": "Moldavie", "499": "Monténégro", "504": "Maroc", "508": "Mozambique",
+      "512": "Oman", "516": "Namibie", "524": "Népal", "528": "Pays-Bas",
+      "540": "Nouvelle-Calédonie", "548": "Vanuatu", "554": "Nouvelle-Zélande",
+      "558": "Nicaragua", "562": "Niger", "566": "Nigeria", "578": "Norvège",
+      "586": "Pakistan", "591": "Panama", "598": "Papouasie-Nouvelle-Guinée",
+      "600": "Paraguay", "604": "Pérou", "608": "Philippines", "616": "Pologne",
+      "620": "Portugal", "624": "Guinée-Bissau", "626": "Timor oriental",
+      "630": "Porto Rico", "634": "Qatar", "642": "Roumanie", "643": "Russie",
+      "646": "Rwanda", "682": "Arabie saoudite", "686": "Sénégal", "688": "Serbie",
+      "694": "Sierra Leone", "703": "Slovaquie", "704": "Viêt Nam", "705": "Slovénie",
+      "706": "Somalie", "710": "Afrique du Sud", "716": "Zimbabwe", "724": "Espagne",
+      "728": "Soudan du Sud", "729": "Soudan", "732": "Sahara occidental",
+      "740": "Suriname", "748": "Eswatini", "752": "Suède", "756": "Suisse",
+      "760": "Syrie", "762": "Tadjikistan", "764": "Thaïlande", "768": "Togo",
+      "780": "Trinité-et-Tobago", "784": "Émirats arabes unis", "788": "Tunisie",
+      "792": "Turquie", "795": "Turkménistan", "800": "Ouganda", "804": "Ukraine",
+      "807": "Macédoine du Nord", "818": "Égypte", "826": "Royaume-Uni",
+      "834": "Tanzanie", "840": "États-Unis", "854": "Burkina Faso", "858": "Uruguay",
+      "860": "Ouzbékistan", "862": "Venezuela", "887": "Yémen", "894": "Zambie"
+    };
+
+    // Variantes acceptées pour faciliter la saisie
+    const ALIASES = {
+      "840": ["etats unis", "usa", "etats-unis d'amerique"],
+      "826": ["angleterre", "grande bretagne", "royaume uni"],
+      "180": ["rdc", "congo kinshasa", "republique democratique du congo"],
+      "178": ["congo", "congo brazzaville"],
+      "203": ["republique tcheque", "tchequie"],
+      "104": ["myanmar", "birmanie"],
+      "704": ["vietnam", "viet nam"],
+      "748": ["swaziland", "eswatini"],
+      "807": ["macedoine", "macedoine du nord"],
+      "384": ["cote d ivoire", "cote divoire"],
+      "784": ["emirats", "eau", "emirats arabes unis"]
+    };
+
+    // État du jeu
+    let currentLevel = 1;
+    let selectedCountryId = null;
+    const foundCountries = new Set();
+    let totalCountries = 0;
+
+    // Éléments D3
+    let svg, g, zoom, path;
+
+    // Normalisation de texte (minuscules, sans accents, sans tirets/apostrophes superflus)
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[-'’]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    // Génère l'indice selon le niveau
+    function generateHint(name, level) {
+      if (level === 3) return "";
+      const chars = Array.from(name);
+      return chars
+        .map((ch, idx) => {
+          if (ch === " " || ch === "-" || ch === "'") return ch === " " ? "  " : ch;
+          if (level === 1 && idx === 0) return ch;
+          return "_";
+        })
+        .join(" ");
+    }
+
+    // Changer de niveau
+    function setLevel(lvl) {
+      currentLevel = lvl;
+      document.querySelectorAll(".lvl-btn").forEach((btn, i) => {
+        if (i + 1 === lvl) {
+          btn.className = "lvl-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow";
+        } else {
+          btn.className = "lvl-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white";
+        }
+      });
+
+      if (selectedCountryId) {
+        updatePanelHint();
+      }
+    }
+
+    function updatePanelHint() {
+      const name = COUNTRY_NAMES_FR[selectedCountryId];
+      const hintBox = document.getElementById("hint-box");
+      const hintText = document.getElementById("hint-text");
+
+      if (currentLevel === 3) {
+        hintBox.classList.add("hidden");
+      } else {
+        hintBox.classList.remove("hidden");
+        hintText.textContent = generateHint(name, currentLevel);
+      }
+    }
+
+    // Sélectionner un pays sur la carte
+    function selectCountry(id) {
+      if (!COUNTRY_NAMES_FR[id]) return;
+      if (foundCountries.has(id)) {
+        showToast(`${COUNTRY_NAMES_FR[id]} a déjà été trouvé !`);
+        return;
+      }
+
+      selectedCountryId = id;
+
+      // Mettre à jour le style sur la carte
+      d3.selectAll(".country").classed("selected", false);
+      d3.select(`#country-${id}`).classed("selected", true);
+
+      // Ouvrir le panneau
+      const panel = document.getElementById("answer-panel");
+      panel.classList.remove("hidden");
+      updatePanelHint();
+
+      const input = document.getElementById("country-input");
+      input.value = "";
+      document.getElementById("feedback-msg").textContent = "";
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePanel() {
+      document.getElementById("answer-panel").classList.add("hidden");
+      d3.selectAll(".country").classed("selected", false);
+      selectedCountryId = null;
+    }
+
+    // Vérifier la réponse
+    function checkAnswer(e) {
+      e.preventDefault();
+      if (!selectedCountryId) return;
+
+      const input = document.getElementById("country-input");
+      const feedback = document.getElementById("feedback-msg");
+      const panel = document.getElementById("answer-panel");
+      const userGuess = normalizeText(input.value);
+
+      if (!userGuess) return;
+
+      const officialName = COUNTRY_NAMES_FR[selectedCountryId];
+      const normalizedOfficial = normalizeText(officialName);
+      const validAnswers = [normalizedOfficial, ...(ALIASES[selectedCountryId] || [])];
+
+      if (validAnswers.includes(userGuess)) {
+        // Bonne réponse !
+        foundCountries.add(selectedCountryId);
+        d3.select(`#country-${selectedCountryId}`)
+          .classed("selected", false)
+          .classed("found", true);
+
+        updateCounters();
+        showToast(`Bravo ! ${officialName}`);
+        closePanel();
+      } else {
+        // Mauvaise réponse
+        feedback.textContent = "Incorrect, essayez encore !";
+        feedback.className = "mt-2 text-xs font-medium text-rose-400";
+        panel.classList.remove("animate-shake");
+        void panel.offsetWidth; // relance l'animation
+        panel.classList.add("animate-shake");
+        input.select();
+      }
+    }
+
+    function updateCounters() {
+      const found = foundCountries.size;
+      const remaining = totalCountries - found;
+      document.getElementById("found-count").textContent = found;
+      document.getElementById("remaining-count").textContent = remaining;
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-text").textContent = msg;
+      toast.classList.remove("opacity-0", "translate-y-2");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+      }, 2200);
+    }
+
+    // Fonctions de zoom
+    function zoomIn() {
+      svg.transition().duration(300).call(zoom.scaleBy, 1.5);
+    }
+
+    function zoomOut() {
+      svg.transition().duration(300).call(zoom.scaleBy, 0.67);
+    }
+
+    function resetZoom() {
+      svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+    }
+
+    // Initialisation de la carte
+    async function initMap() {
+      const container = document.getElementById("map-container");
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      svg = d3.select("#map-container")
+        .append("svg")
+        .attr("width", "100%")
+        .attr("height", "100%")
+        .attr("viewBox", `0 0 ${width} ${height}`);
+
+      g = svg.append("g");
+
+      const projection = d3.geoNaturalEarth1()
+        .scale(Math.min(width / 5.5, height / 2.8))
+        .translate([width / 2, height / 2]);
+
+      path = d3.geoPath().projection(projection);
+
+      zoom = d3.zoom()
+        .scaleExtent([1, 12])
+        .on("zoom", (event) => {
+          g.attr("transform", event.transform);
+        });
+
+      svg.call(zoom);
+
+      try {
+        const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+        const countries = topojson.feature(world, world.objects.countries).features
+          .filter(d => COUNTRY_NAMES_FR[d.id]); // Uniquement les territoires nommés
+
+        totalCountries = countries.length;
+        document.getElementById("total-count").textContent = totalCountries;
+        updateCounters();
+
+        g.selectAll("path")
+          .data(countries)
+          .enter()
+          .append("path")
+          .attr("d", path)
+          .attr("id", d => `country-${d.id}`)
+          .attr("class", "country")
+          .on("click", (event, d) => {
+            event.stopPropagation();
+            selectCountry(d.id);
+          });
+
+        document.getElementById("loading-overlay").classList.add("hidden");
+      } catch (err) {
+        console.error("Erreur lors du chargement de la carte :", err);
+        document.getElementById("loading-overlay").innerHTML = `
+          <p class="text-rose-400 font-semibold mb-2">Impossible de charger la carte.</p>
+          <button onclick="location.reload()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm">Réessayer</button>
+        `;
+      }
+    }
+
+    window.addEventListener("load", initMap);
+  </script>
+</body>
+</html>
