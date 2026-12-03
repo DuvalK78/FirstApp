@@ -964,6 +964,29 @@
       }
     }
 
+    function renderCountryList() {
+      const container = document.getElementById("country-list-container");
+      const query = normalizeText(document.getElementById("list-search").value || "");
+      const foundSet = getFoundSet();
+
+      const items = Object.entries(COUNTRIES_DB)
+        .map(([id, names]) => ({ id, name: names[currentLang] }))
+        .filter(item => !query || normalizeText(item.name).includes(query))
+        .sort((a, b) => a.name.localeCompare(b.name, currentLang));
+
+      container.innerHTML = items
+        .map(item => {
+          const isFound = foundSet.has(item.id);
+          return `<div class="px-3 py-2 rounded-xl flex items-center justify-between ${
+            isFound ? "bg-emerald-950/50 text-emerald-300 border border-emerald-800/50" : "bg-slate-800/50 text-slate-200"
+          }">
+            <span>${item.name}</span>
+            ${isFound ? '<span class="text-xs font-semibold text-emerald-400">✓</span>' : ""}
+          </div>`;
+        })
+        .join("");
+    }
+
     // Règles du jeu
     function toggleRulesModal() {
       document.getElementById("rules-modal").classList.toggle("hidden");
