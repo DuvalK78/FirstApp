@@ -64,6 +64,29 @@
       fill: #059669;
     }
 
+    .country-marker {
+      fill: #1e293b;
+      stroke: #64748b;
+      stroke-width: 0.8px;
+      cursor: pointer;
+      transition: fill 0.2s ease, stroke 0.2s ease, r 0.2s ease;
+    }
+
+    .country-marker:hover {
+      fill: #3b82f6;
+      stroke: #93c5fd;
+    }
+
+    .country-marker.selected {
+      fill: #f59e0b;
+      stroke: #fde68a;
+    }
+
+    .country-marker.found {
+      fill: #10b981;
+      stroke: #6ee7b7;
+    }
+
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       20%, 60% { transform: translateX(-6px); }
@@ -367,6 +390,7 @@
       "158": { fr: "Taïwan", en: "Taiwan" },
       "170": { fr: "Colombie", en: "Colombia" },
       "174": { fr: "Comores", en: "Comoros" },
+      "175": { fr: "Mayotte", en: "Mayotte" },
       "178": { fr: "République du Congo", en: "Republic of the Congo" },
       "180": { fr: "République démocratique du Congo", en: "Democratic Republic of the Congo" },
       "184": { fr: "Îles Cook", en: "Cook Islands" },
@@ -390,6 +414,7 @@
       "242": { fr: "Fidji", en: "Fiji" },
       "246": { fr: "Finlande", en: "Finland" },
       "250": { fr: "France", en: "France" },
+      "254": { fr: "Guyane", en: "French Guiana" },
       "258": { fr: "Polynésie française", en: "French Polynesia" },
       "260": { fr: "Terres australes et antarctiques françaises", en: "French Southern and Antarctic Lands" },
       "262": { fr: "Djibouti", en: "Djibouti" },
@@ -403,6 +428,7 @@
       "300": { fr: "Grèce", en: "Greece" },
       "304": { fr: "Groenland", en: "Greenland" },
       "308": { fr: "Grenade", en: "Grenada" },
+      "312": { fr: "Guadeloupe", en: "Guadeloupe" },
       "316": { fr: "Guam", en: "Guam" },
       "320": { fr: "Guatemala", en: "Guatemala" },
       "324": { fr: "Guinée", en: "Guinea" },
@@ -447,6 +473,7 @@
       "462": { fr: "Maldives", en: "Maldives" },
       "466": { fr: "Mali", en: "Mali" },
       "470": { fr: "Malte", en: "Malta" },
+      "474": { fr: "Martinique", en: "Martinique" },
       "478": { fr: "Mauritanie", en: "Mauritania" },
       "480": { fr: "Maurice", en: "Mauritius" },
       "484": { fr: "Mexique", en: "Mexico" },
@@ -484,11 +511,13 @@
       "626": { fr: "Timor oriental", en: "Timor-Leste" },
       "630": { fr: "Porto Rico", en: "Puerto Rico" },
       "634": { fr: "Qatar", en: "Qatar" },
+      "638": { fr: "La Réunion", en: "Réunion" },
       "642": { fr: "Roumanie", en: "Romania" },
       "643": { fr: "Russie", en: "Russia" },
       "646": { fr: "Rwanda", en: "Rwanda" },
       "659": { fr: "Saint-Christophe-et-Niévès", en: "Saint Kitts and Nevis" },
       "662": { fr: "Sainte-Lucie", en: "Saint Lucia" },
+      "666": { fr: "Saint-Pierre-et-Miquelon", en: "Saint Pierre and Miquelon" },
       "670": { fr: "Saint-Vincent-et-les-Grenadines", en: "Saint Vincent and the Grenadines" },
       "674": { fr: "Saint-Marin", en: "San Marino" },
       "678": { fr: "Sao Tomé-et-Principe", en: "Sao Tome and Principe" },
@@ -534,9 +563,25 @@
       "858": { fr: "Uruguay", en: "Uruguay" },
       "860": { fr: "Ouzbékistan", en: "Uzbekistan" },
       "862": { fr: "Venezuela", en: "Venezuela" },
+      "876": { fr: "Wallis-et-Futuna", en: "Wallis and Futuna" },
       "882": { fr: "Samoa", en: "Samoa" },
       "887": { fr: "Yémen", en: "Yemen" },
       "894": { fr: "Zambie", en: "Zambia" }
+    };
+
+    // Coordonnées de secours [longitude, latitude] pour les micro-états et îles
+    const FALLBACK_COORDS = {
+      "175": [45.1662, -12.8275],   // Mayotte
+      "254": [-53.1258, 3.9339],    // Guyane
+      "312": [-61.551, 16.265],     // Guadeloupe
+      "336": [12.4534, 41.9029],    // Vatican
+      "474": [-61.0242, 14.6415],   // Martinique
+      "492": [7.4246, 43.7384],     // Monaco
+      "638": [55.5364, -21.1151],   // La Réunion
+      "666": [-56.2711, 46.8852],   // Saint-Pierre-et-Miquelon
+      "674": [12.4578, 43.9424],    // Saint-Marin
+      "798": [179.194, -8.521],     // Tuvalu
+      "876": [-176.2, -13.3]        // Wallis-et-Futuna
     };
 
     // Variantes acceptées (FR & EN)
@@ -554,7 +599,9 @@
       "784": ["emirats", "eau", "uae"],
       "238": ["iles malouines", "malouines", "falkland", "falklands"],
       "260": ["taaf", "terres australes francaises", "terres australes et antarctiques francaises", "french southern territories"],
-      "336": ["saint siege", "holy see", "vatican"]
+      "336": ["saint siege", "holy see", "vatican"],
+      "254": ["guyane francaise", "french guiana"],
+      "638": ["reunion", "la reunion"]
     };
 
     // Traductions de l'interface
@@ -679,6 +726,7 @@
     let foundByLevel = { 1: [], 2: [], 3: [], 4: [] };
     let revealedLettersCount = {}; // Pour le niveau 1 : { countryId: count }
     let totalCountries = 0;
+    let countryCoords = {}; // { id: [lon, lat] } pour l'indice de secteur
 
     // Éléments D3
     let svg, g, zoom, path;
@@ -847,7 +895,10 @@
 
     function refreshMapFoundState() {
       const foundSet = getFoundSet();
-      d3.selectAll(".country").classed("found", d => foundSet.has(d.resolvedId));
+      d3.selectAll(".country, .country-marker").classed("found", function() {
+        const id = this.id.replace("country-", "").replace("marker-", "");
+        return foundSet.has(id);
+      });
     }
 
     function updatePanelHint() {
@@ -878,8 +929,9 @@
       }
 
       selectedCountryId = id;
-      d3.selectAll(".country").classed("selected", false);
+      d3.selectAll(".country, .country-marker").classed("selected", false);
       d3.select(`#country-${id}`).classed("selected", true);
+      d3.select(`#marker-${id}`).classed("selected", true);
 
       const panel = document.getElementById("answer-panel");
       panel.classList.remove("hidden");
@@ -893,7 +945,7 @@
 
     function closePanel() {
       document.getElementById("answer-panel").classList.add("hidden");
-      d3.selectAll(".country").classed("selected", false);
+      d3.selectAll(".country, .country-marker").classed("selected", false);
       selectedCountryId = null;
     }
 
@@ -922,6 +974,9 @@
         d3.select(`#country-${selectedCountryId}`)
           .classed("selected", false)
           .classed("found", true);
+        d3.select(`#marker-${selectedCountryId}`)
+          .classed("selected", false)
+          .classed("found", true);
 
         updateCounters();
         saveState();
@@ -938,10 +993,33 @@
     }
 
     function updateCounters() {
-      const found = getFoundSet().size;
+      const validIds = new Set(Object.keys(countryCoords));
+      const found = Array.from(getFoundSet()).filter(id => validIds.has(id)).length;
       const remaining = Math.max(0, totalCountries - found);
       document.getElementById("found-count").textContent = found;
       document.getElementById("remaining-count").textContent = remaining;
+    }
+
+    function getApproxRegion(id) {
+      const coords = countryCoords[id];
+      if (!coords) return currentLang === "fr" ? "Secteur inconnu" : "Unknown region";
+      const [lon, lat] = coords;
+
+      if (lat < -60) return currentLang === "fr" ? "Antarctique" : "Antarctica";
+      if (lon >= -88 && lon <= -58 && lat >= 10 && lat <= 28) return currentLang === "fr" ? "Caraïbes" : "Caribbean";
+      if (lon >= -170 && lon <= -50 && lat >= 12 && lat <= 75) return currentLang === "fr" ? "Amérique du Nord / Centrale" : "North / Central America";
+      if (lon >= -85 && lon <= -34 && lat >= -56 && lat < 12) return currentLang === "fr" ? "Amérique du Sud" : "South America";
+      if (lon >= -25 && lon <= 45 && lat >= 35 && lat <= 72) return currentLang === "fr" ? "Europe" : "Europe";
+      if (lon >= -20 && lon <= 58 && lat >= -36 && lat < 35) return currentLang === "fr" ? "Afrique / Océan Indien" : "Africa / Indian Ocean";
+      if ((lon > 110 && lat < 20) || (lon < -120 && lat < 25)) return currentLang === "fr" ? "Océanie / Pacifique" : "Oceania / Pacific";
+      return currentLang === "fr" ? "Asie / Moyen-Orient" : "Asia / Middle East";
+    }
+
+    function showRegionHint(id, event) {
+      event.stopPropagation();
+      const name = COUNTRIES_DB[id][currentLang];
+      const region = getApproxRegion(id);
+      showToast(`📍 ${name} : ${region}`);
     }
 
     let toastTimeout;
@@ -977,11 +1055,14 @@
       container.innerHTML = items
         .map(item => {
           const isFound = foundSet.has(item.id);
-          return `<div class="px-3 py-2 rounded-xl flex items-center justify-between ${
+          return `<div class="px-3 py-2 rounded-xl flex items-center justify-between gap-2 ${
             isFound ? "bg-emerald-950/50 text-emerald-300 border border-emerald-800/50" : "bg-slate-800/50 text-slate-200"
           }">
-            <span>${item.name}</span>
-            ${isFound ? '<span class="text-xs font-semibold text-emerald-400">✓</span>' : ""}
+            <span class="truncate">${item.name}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="showRegionHint('${item.id}', event)" class="px-1.5 py-0.5 rounded-lg bg-slate-700/70 hover:bg-blue-600/60 text-xs transition-colors" title="Indice secteur">📍</button>
+              ${isFound ? '<span class="text-xs font-semibold text-emerald-400">✓</span>' : ""}
+            </div>
           </div>`;
         })
         .join("");
@@ -1086,9 +1167,11 @@
           })
           .filter(d => d.resolvedId && COUNTRIES_DB[d.resolvedId]);
 
-        const uniqueIds = new Set(features.map(d => d.resolvedId));
-        totalCountries = uniqueIds.size;
-        document.getElementById("total-count").textContent = totalCountries;
+        features.forEach(d => {
+          if (!countryCoords[d.resolvedId]) {
+            countryCoords[d.resolvedId] = d3.geoCentroid(d);
+          }
+        });
 
         g.selectAll("path")
           .data(features)
@@ -1101,6 +1184,29 @@
             event.stopPropagation();
             selectCountry(d.resolvedId);
           });
+
+        // Ajout des marqueurs cliquables pour les micro-états et îles absents ou minuscules
+        const markerIds = Object.keys(FALLBACK_COORDS);
+        markerIds.forEach(id => {
+          countryCoords[id] = FALLBACK_COORDS[id];
+        });
+
+        g.selectAll("circle.country-marker")
+          .data(markerIds)
+          .enter()
+          .append("circle")
+          .attr("id", id => `marker-${id}`)
+          .attr("class", "country-marker")
+          .attr("cx", id => projection(FALLBACK_COORDS[id])[0])
+          .attr("cy", id => projection(FALLBACK_COORDS[id])[1])
+          .attr("r", 3.5)
+          .on("click", (event, id) => {
+            event.stopPropagation();
+            selectCountry(id);
+          });
+
+        totalCountries = Object.keys(countryCoords).length;
+        document.getElementById("total-count").textContent = totalCountries;
 
         refreshMapFoundState();
         updateCounters();
