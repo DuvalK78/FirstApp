@@ -557,7 +557,11 @@
       "876": { fr: "Wallis-et-Futuna", en: "Wallis and Futuna" },
       "882": { fr: "Samoa", en: "Samoa" },
       "887": { fr: "Yémen", en: "Yemen" },
-      "894": { fr: "Zambie", en: "Zambia" }
+      "894": { fr: "Zambie", en: "Zambia" },
+      "GB-ENG": { fr: "Angleterre", en: "England" },
+      "GB-SCT": { fr: "Écosse", en: "Scotland" },
+      "GB-WLS": { fr: "Pays de Galles", en: "Wales" },
+      "GB-NIR": { fr: "Irlande du Nord", en: "Northern Ireland" }
     };
 
     // Coordonnées de secours [longitude, latitude] pour les micro-états et îles
@@ -573,13 +577,19 @@
       "666": [-56.2711, 46.8852],   // Saint-Pierre-et-Miquelon
       "674": [12.4578, 43.9424],    // Saint-Marin
       "798": [179.194, -8.521],     // Tuvalu
-      "876": [-176.2, -13.3]        // Wallis-et-Futuna
+      "876": [-176.2, -13.3],       // Wallis-et-Futuna
+      "GB-ENG": [-1.5, 52.5],       // Angleterre
+      "GB-SCT": [-4.2, 56.8],       // Écosse
+      "GB-WLS": [-3.7, 52.3],       // Pays de Galles
+      "GB-NIR": [-6.6, 54.6]        // Irlande du Nord
     };
 
     // Variantes acceptées (FR & EN)
     const ALIASES = {
       "840": ["etats unis", "usa", "us", "united states of america", "america"],
-      "826": ["angleterre", "grande bretagne", "royaume uni", "uk", "great britain", "england"],
+      "826": ["grande bretagne", "royaume uni", "uk", "great britain"],
+      "GB-WLS": ["galles", "pays de galles", "wales"],
+      "GB-NIR": ["ulster", "irlande du nord", "northern ireland"],
       "180": ["rdc", "congo kinshasa", "drc", "dr congo"],
       "178": ["congo", "congo brazzaville"],
       "203": ["republique tcheque", "czech republic"],
