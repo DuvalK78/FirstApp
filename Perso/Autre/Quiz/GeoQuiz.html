@@ -1262,7 +1262,7 @@
       path = d3.geoPath().projection(projection);
 
       zoom = d3.zoom()
-        .scaleExtent([1, 30])
+        .scaleExtent([1, 40])
         .on("zoom", (event) => {
           g.attr("transform", event.transform);
         });
@@ -1310,7 +1310,7 @@
           .attr("class", "country-marker")
           .attr("cx", id => projection(FALLBACK_COORDS[id])[0])
           .attr("cy", id => projection(FALLBACK_COORDS[id])[1])
-          .attr("r", 1.8)
+          .attr("r", 1.4)
           .on("click", (event, id) => {
             event.stopPropagation();
             selectCountry(id);
