@@ -2,116 +2,87 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GéoQuiz — Carte du Monde Interactive</title>
-  <!-- Tailwind CSS -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GéoQuiz - Carte du Monde</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- D3.js & TopoJSON -->
-  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #0b1120;
-      color: #f8fafc;
+    html, body {
+      height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      user-select: none;
+      overscroll-behavior: none;
+      font-family: 'Inter', sans-serif;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     #map-container {
-      width: 100%;
-      height: 100%;
-      cursor: grab;
-      background: radial-gradient(circle at center, #13203b 0%, #090e1a 100%);
       touch-action: none;
     }
 
-    #map-container:active {
-      cursor: grabbing;
-    }
-
-    .country {
+    .country-path {
       fill: #1e293b;
       stroke: #334155;
       stroke-width: 0.4px;
-      transition: fill 0.2s ease, stroke 0.2s ease;
+      transition: fill 0.15s ease;
       cursor: pointer;
     }
+    .country-path:hover {
+      fill: #334155;
+    }
+    .country-path.selected {
+      fill: #2563eb;
+      stroke: #60a5fa;
+      stroke-width: 0.8px;
+    }
+    .country-path.found {
+      fill: #059669;
+      stroke: #34d399;
+    }
+    .country-path.found:hover {
+      fill: #10b981;
+    }
 
-    .country:hover {
-      fill: #3b82f6;
+    .micro-marker {
+      fill: #334155;
+      stroke: #94a3b8;
+      stroke-width: 0.4px;
+      cursor: pointer;
+      transition: fill 0.15s ease, r 0.15s ease;
+    }
+    .micro-marker:hover {
+      fill: #475569;
+    }
+    .micro-marker.selected {
+      fill: #2563eb;
       stroke: #93c5fd;
       stroke-width: 0.7px;
     }
-
-    .country.selected {
-      fill: #f59e0b;
-      stroke: #fde68a;
-      stroke-width: 1px;
-    }
-
-    .country.found {
-      fill: #10b981;
-      stroke: #6ee7b7;
-      stroke-width: 0.6px;
-    }
-
-    .country.found:hover {
+    .micro-marker.found {
       fill: #059669;
+      stroke: #6ee7b7;
     }
 
-    .country-marker {
-      fill: #1e293b;
-      stroke: #64748b;
+    .sea-marker {
+      fill: #0891b2;
+      stroke: #67e8f9;
       stroke-width: 0.4px;
       cursor: pointer;
-      transition: fill 0.2s ease, stroke 0.2s ease, r 0.2s ease;
+      transition: fill 0.15s ease;
     }
-
-    .country-marker:hover {
-      fill: #3b82f6;
+    .sea-marker:hover {
+      fill: #06b6d4;
+    }
+    .sea-marker.selected {
+      fill: #2563eb;
       stroke: #93c5fd;
+      stroke-width: 0.7px;
     }
-
-    .country-marker.selected {
-      fill: #f59e0b;
-      stroke: #fde68a;
-    }
-
-    .country-marker.found {
-      fill: #10b981;
-      stroke: #6ee7b7;
-    }
-
-    .water-marker {
-      fill: #0ea5e9;
-      fill-opacity: 0.35;
-      stroke: #38bdf8;
-      stroke-width: 0.6px;
-      cursor: pointer;
-      transition: fill 0.2s ease, stroke 0.2s ease, fill-opacity 0.2s ease;
-    }
-
-    .water-marker:hover {
-      fill: #0284c7;
-      fill-opacity: 0.7;
-      stroke: #bae6fd;
-    }
-
-    .water-marker.selected {
-      fill: #f59e0b;
-      fill-opacity: 0.85;
-      stroke: #fde68a;
-    }
-
-    .water-marker.found {
-      fill: #10b981;
-      fill-opacity: 0.8;
+    .sea-marker.found {
+      fill: #059669;
       stroke: #6ee7b7;
     }
 
@@ -120,1203 +91,444 @@
       20%, 60% { transform: translateX(-6px); }
       40%, 80% { transform: translateX(6px); }
     }
-
     .animate-shake {
       animation: shake 0.35s ease-in-out;
     }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
   </style>
 </head>
-<body class="h-screen w-screen flex flex-col">
+<body class="bg-slate-950 text-slate-100 h-screen h-[100dvh] w-screen overflow-hidden flex flex-col select-none">
 
-  <!-- Barre supérieure : Titre, Niveaux, Langue, Liste, Reboot, Compteur -->
-  <header class="z-20 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
-    <!-- Logo & Titre -->
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+  <!-- Barre supérieure -->
+  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-2.5 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 z-20 shrink-0">
+    <!-- Ligne 1 : Titre + Compteurs + Actions rapides sur mobile -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-lg sm:text-2xl shrink-0">🌍</span>
+        <div class="min-w-0">
+          <h1 class="font-bold text-sm sm:text-lg leading-tight tracking-tight truncate">GéoQuiz</h1>
+          <p id="ui-subtitle" class="text-[10px] sm:text-xs text-slate-400 truncate hidden sm:block">Cliquez sur un pays pour le nommer</p>
+        </div>
       </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">GéoQuiz</h1>
-        <p id="ui-subtitle" class="text-[11px] text-slate-400 hidden sm:block">Cliquez sur un pays pour le nommer</p>
+
+      <!-- Compteur compact sur mobile -->
+      <div class="flex items-center gap-1.5 sm:hidden">
+        <div class="bg-slate-800/90 border border-slate-700/70 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-400">
+          <span id="mobile-found-count">0</span>/<span id="mobile-total-count">0</span>
+        </div>
+        <button onclick="toggleLanguage()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 active:scale-95">
+          <span class="lang-badge">FR</span>
+        </button>
+        <button onclick="toggleListModal()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 active:scale-95">
+          📋
+        </button>
+        <button onclick="toggleRulesModal()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 active:scale-95">
+          ❓
+        </button>
+        <button onclick="openResetModal()" class="px-2 py-1 rounded-lg bg-rose-950/60 border border-rose-800/60 text-[11px] font-medium text-rose-300 active:scale-95">
+          🔄
+        </button>
       </div>
     </div>
 
-    <!-- Sélecteur de 4 niveaux -->
-    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70 overflow-x-auto max-w-full" role="group" aria-label="Niveau de difficulté">
-      <button id="btn-lvl-1" onclick="setLevel(1)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap bg-blue-600 text-white shadow">
-        <span class="lvl-label" data-lvl="1">Niv. 1</span> <span class="hidden lg:inline text-blue-200 font-normal lvl-desc" data-lvl="1">(+1 lettre)</span>
+    <!-- Sélecteur de niveaux (défilement horizontal fluide sur mobile) -->
+    <div class="flex items-center gap-1 bg-slate-800/90 p-1 rounded-xl border border-slate-700/60 overflow-x-auto no-scrollbar">
+      <button id="btn-lvl-1" onclick="setLevel(1)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0">
+        <span class="lvl-label" data-lvl="1">Niv. 1</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="1">(+1 lettre)</span>
       </button>
-      <button id="btn-lvl-2" onclick="setLevel(2)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap text-slate-300 hover:text-white">
+      <button id="btn-lvl-2" onclick="setLevel(2)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white">
         <span class="lvl-label" data-lvl="2">Niv. 2</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="2">(1ère lettre)</span>
       </button>
-      <button id="btn-lvl-3" onclick="setLevel(3)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap text-slate-300 hover:text-white">
+      <button id="btn-lvl-3" onclick="setLevel(3)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white">
         <span class="lvl-label" data-lvl="3">Niv. 3</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="3">(Tirets)</span>
       </button>
-      <button id="btn-lvl-4" onclick="setLevel(4)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap text-slate-300 hover:text-white">
+      <button id="btn-lvl-4" onclick="setLevel(4)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white">
         <span class="lvl-label" data-lvl="4">Niv. 4</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="4">(Sans aide)</span>
+      </button>
+      <button id="btn-lvl-5" onclick="setLevel(5)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white">
+        <span class="lvl-label" data-lvl="5">Niv. 5</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="5">(Drapeaux)</span>
       </button>
     </div>
 
-    <!-- Outils : Langue, Liste, Réinitialiser, Compteur -->
-    <div class="flex items-center gap-2 flex-wrap">
-      <!-- Sélecteur de langue FR / EN -->
-      <div class="flex items-center bg-slate-800/90 border border-slate-700 rounded-xl p-0.5">
-        <button id="lang-fr" onclick="setLanguage('fr')" class="px-2 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white">FR</button>
-        <button id="lang-en" onclick="setLanguage('en')" class="px-2 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">EN</button>
+    <!-- Actions & Compteurs Desktop -->
+    <div class="hidden sm:flex items-center gap-2">
+      <div class="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 text-xs">
+        <div>
+          <span id="ui-found-label" class="text-slate-400">Trouvés :</span>
+          <span id="found-count" class="font-bold text-emerald-400 ml-1">0</span>/<span id="total-count" class="text-slate-300">0</span>
+        </div>
+        <div class="h-3.5 w-px bg-slate-700"></div>
+        <div>
+          <span id="ui-remaining-label" class="text-slate-400">Restants :</span>
+          <span id="remaining-count" class="font-bold text-amber-400 ml-1">0</span>
+        </div>
       </div>
 
-      <!-- Bouton Liste des pays -->
-      <button onclick="toggleListModal()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-        </svg>
-        <span id="ui-list-btn">Liste</span>
+      <button onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition-all active:scale-95">
+        <span class="lang-badge">FR</span>
       </button>
-
-      <!-- Bouton Règles du jeu -->
-      <button onclick="toggleRulesModal()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span id="ui-rules-btn">Règles</span>
+      <button onclick="toggleListModal()" id="ui-btn-list" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-all active:scale-95">
+        📋 Liste
       </button>
-
-      <!-- Bouton Réinitialiser / Reboot -->
-      <button onclick="openResetModal()" class="flex items-center gap-1.5 bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95" title="Réinitialiser la progression">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-        </svg>
-        <span id="ui-reset-btn" class="hidden sm:inline">Réinitialiser</span>
+      <button onclick="toggleRulesModal()" id="ui-btn-rules" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-all active:scale-95">
+        ❓ Règles
       </button>
-
-      <!-- Compteur -->
-      <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
-        <span id="ui-found-label" class="text-xs text-slate-400">Trouvés :</span>
-        <span id="found-count" class="text-sm font-bold text-emerald-400">0</span>
-        <span class="text-slate-600">/</span>
-        <span id="total-count" class="text-sm font-semibold text-slate-300">0</span>
-      </div>
-      <div class="hidden md:flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
-        <span id="ui-remaining-label" class="text-xs text-slate-400">Restants :</span>
-        <span id="remaining-count" class="text-sm font-bold text-amber-400">0</span>
-      </div>
+      <button onclick="openResetModal()" id="ui-btn-reset" class="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/60 text-xs font-medium text-rose-300 transition-all active:scale-95">
+        🔄 Réinitialiser
+      </button>
     </div>
   </header>
 
-  <!-- Zone principale de la carte -->
-  <main class="relative flex-1 w-full overflow-hidden">
+  <!-- Zone de la carte -->
+  <main class="relative flex-1 w-full overflow-hidden bg-[#0b1324]">
+    <div id="map-container" class="w-full h-full"></div>
+
     <!-- Chargement -->
-    <div id="loading-overlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-sm">
+    <div id="loading-overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center z-30">
       <div class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
       <p id="ui-loading" class="text-sm text-slate-300 font-medium">Chargement de la carte du monde...</p>
     </div>
 
-    <!-- Conteneur SVG -->
-    <div id="map-container" class="w-full h-full"></div>
-
-    <!-- Canvas pour l'animation de victoire -->
-    <canvas id="celebration-canvas" class="pointer-events-none fixed inset-0 z-40 hidden"></canvas>
-
-    <!-- Panneau de victoire -->
-    <div id="victory-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-      <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
-        <div id="victory-icon" class="text-5xl mb-3">🏆</div>
-        <h3 id="victory-title" class="text-xl font-extrabold text-white mb-2">Félicitations !</h3>
-        <p id="victory-desc" class="text-sm text-slate-300 mb-5"></p>
-        <button onclick="closeVictoryModal()" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95">
-          OK
-        </button>
-      </div>
+    <!-- Contrôles de Zoom (en haut à droite sur mobile pour ne pas gêner la saisie, en bas à droite sur desktop) -->
+    <div class="absolute top-3 right-3 sm:top-auto sm:bottom-4 sm:right-4 flex flex-col gap-1.5 z-10">
+      <button onclick="zoomIn()" title="Zoom +" class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-lg shadow-lg flex items-center justify-center transition-all active:scale-95">+</button>
+      <button onclick="zoomOut()" title="Zoom -" class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-lg shadow-lg flex items-center justify-center transition-all active:scale-95">−</button>
+      <button onclick="resetZoom()" title="Recentrer" class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-sm shadow-lg flex items-center justify-center transition-all active:scale-95">⌖</button>
     </div>
 
-    <!-- Panneau de saisie (flottant en bas à gauche) -->
-    <div id="answer-panel" class="hidden absolute bottom-4 left-3 right-16 sm:right-auto sm:bottom-5 sm:left-5 z-20 sm:w-full max-w-sm bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-3.5 sm:p-4 shadow-2xl">
+    <!-- Panneau de réponse (adapté mobile pleine largeur en bas) -->
+    <div id="answer-panel" class="hidden absolute bottom-2 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-auto sm:w-96 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-2xl z-20 transition-all">
       <div class="flex items-center justify-between mb-2">
-        <span id="ui-selected-label" class="text-xs font-semibold uppercase tracking-wider text-amber-400">Territoire sélectionné</span>
-        <button onclick="closePanel()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        <span id="ui-selected-label" class="text-xs font-semibold uppercase tracking-wider text-blue-400">Territoire sélectionné</span>
+        <button onclick="closeAnswerPanel()" class="text-slate-400 hover:text-white text-sm px-1.5 py-0.5 rounded-lg hover:bg-slate-800">✕</button>
       </div>
 
-      <div id="hint-box" class="mb-3 bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <span id="ui-hint-label" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Indice</span>
-          <p id="hint-text" class="text-sm sm:text-base font-mono font-bold text-blue-300 tracking-wider whitespace-pre-wrap break-words"></p>
+      <!-- Zone d'indice (tirets / drapeau) -->
+      <div id="hint-box" class="mb-3 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2 min-h-[46px]">
+        <div id="hint-content" class="flex-1 flex items-center justify-center">
+          <span id="hint-text" class="font-mono text-sm sm:text-base tracking-widest text-slate-200 whitespace-pre-wrap text-center"></span>
+          <img id="hint-flag" src="" alt="Drapeau" class="hidden h-10 rounded shadow border border-slate-700 object-contain" />
         </div>
-        <button id="btn-reveal-letter" onclick="revealNextLetter()" class="hidden shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 text-xs font-semibold transition-all active:scale-95">
+        <button id="btn-reveal-letter" onclick="revealNextLetter()" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-semibold shrink-0 transition-all active:scale-95">
           +1 lettre
         </button>
       </div>
 
-      <form onsubmit="checkAnswer(event)" class="flex gap-2">
-        <input id="country-input" type="text" autocomplete="off" placeholder="Entrez le nom du pays..." class="flex-1 min-w-0 bg-slate-800 border border-slate-700 focus:border-blue-500 focus:outline-none rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500" />
-        <button id="ui-verify-btn" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95 shrink-0">
+      <form onsubmit="submitAnswer(event)" class="flex gap-2">
+        <input id="answer-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false"
+          class="flex-1 min-w-0 bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-base sm:text-sm text-white placeholder-slate-400 outline-none transition-all"
+          placeholder="Nom du pays..." />
+        <button id="ui-btn-check" type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all active:scale-95 shrink-0">
           Vérifier
         </button>
       </form>
-      <p id="feedback-msg" class="mt-2 text-xs font-medium min-h-[1rem]"></p>
+      <p id="feedback-msg" class="text-xs mt-2 min-h-[16px] font-medium"></p>
     </div>
 
-    <!-- Panneau latéral : Liste des pays -->
-    <div id="list-modal" class="hidden fixed top-24 sm:top-20 right-3 bottom-24 sm:bottom-40 w-[calc(100%-1.5rem)] sm:w-80 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
-      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 id="ui-list-title" class="text-sm font-bold text-white">Liste des pays &amp; territoires</h3>
-          <p id="ui-list-sub" class="text-[11px] text-slate-400">Nom uniquement (ordre alphabétique)</p>
-        </div>
-        <button onclick="toggleListModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-      <div class="p-2.5 border-b border-slate-800">
-        <input id="list-search" type="text" oninput="renderCountryList()" placeholder="Rechercher..." class="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:outline-none rounded-xl px-3 py-1.5 text-sm text-white placeholder-slate-500" />
-      </div>
-      <div id="country-list-container" class="flex-1 overflow-y-auto p-2.5 space-y-1.5 text-sm"></div>
-    </div>
-
-    <!-- Modale : Règles du jeu -->
-    <div id="rules-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div class="w-full max-w-lg max-h-[85vh] bg-slate-900 border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
-        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-          <h3 id="ui-rules-title" class="text-base font-bold text-white">Règles du jeu</h3>
-          <button onclick="toggleRulesModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div id="rules-content" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-sm text-slate-300"></div>
-        <div class="p-4 border-t border-slate-800 flex justify-end">
-          <button id="ui-rules-close-btn" onclick="toggleRulesModal()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95">
-            Compris !
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Boîte de confirmation : Réinitialiser / Reboot -->
-    <div id="reset-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl">
-        <div class="flex items-start gap-3 mb-4">
-          <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <h3 id="ui-reset-modal-title" class="text-base font-bold text-white">Réinitialiser la progression ?</h3>
-            <p id="ui-reset-modal-desc" class="text-xs text-slate-400 mt-1">
-              Choisissez si vous souhaitez remettre à zéro uniquement le niveau actuel ou toute votre progression sur tous les niveaux.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <button id="ui-reset-current-btn" onclick="confirmReset('current')" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold transition-all active:scale-95">
-            Réinitialiser le niveau actuel
-          </button>
-          <button id="ui-reset-all-btn" onclick="confirmReset('all')" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition-all active:scale-95">
-            Tout réinitialiser (tous les niveaux)
-          </button>
-          <button id="ui-reset-cancel-btn" onclick="closeResetModal()" class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition-all">
-            Annuler
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Notification toast de succès / confirmation -->
-    <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-      <span id="toast-text">Bravo !</span>
-    </div>
-
-    <!-- Contrôles de Zoom (Bas droite) -->
-    <div class="absolute bottom-5 right-5 z-20 flex flex-col gap-2">
-      <button onclick="zoomIn()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Zoomer">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
-      </button>
-      <button onclick="zoomOut()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Dézoomer">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
-        </svg>
-      </button>
-      <button onclick="resetZoom()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" title="Réinitialiser la vue">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-        </svg>
-      </button>
-    </div>
+    <!-- Toast de notification -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-slate-800/95 border border-slate-600 text-white px-4 py-2 rounded-xl shadow-2xl text-xs sm:text-sm font-medium z-50 pointer-events-none text-center max-w-[90vw]"></div>
   </main>
 
+  <!-- Panneau latéral : Liste des pays -->
+  <aside id="list-modal" class="hidden fixed top-0 right-0 bottom-0 w-full sm:w-80 bg-slate-900/95 backdrop-blur-md border-l border-slate-800 z-30 flex flex-col shadow-2xl">
+    <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between">
+      <h2 id="ui-list-title" class="font-bold text-base text-white">Liste des territoires</h2>
+      <button onclick="toggleListModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800">✕</button>
+    </div>
+    <div class="p-3 border-b border-slate-800">
+      <input id="list-search" type="text" oninput="renderCountryList()" placeholder="Rechercher un territoire..."
+        class="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 rounded-xl px-3 py-2 text-base sm:text-sm text-white placeholder-slate-400 outline-none" />
+    </div>
+    <div id="country-list-container" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+  </aside>
+
+  <!-- Modale : Règles du jeu -->
+  <div id="rules-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="ui-rules-title" class="text-lg font-bold text-white">Règles du jeu</h2>
+        <button onclick="toggleRulesModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800">✕</button>
+      </div>
+      <div id="ui-rules-body" class="text-sm text-slate-300 space-y-2.5 leading-relaxed"></div>
+      <div class="mt-5 flex justify-end">
+        <button onclick="toggleRulesModal()" id="ui-rules-close" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">Compris !</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale : Réinitialisation -->
+  <div id="reset-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl animate-pop">
+      <h2 id="ui-reset-title" class="text-lg font-bold text-white mb-2">Réinitialiser la progression</h2>
+      <p id="ui-reset-desc" class="text-sm text-slate-300 mb-4">Que souhaitez-vous réinitialiser ?</p>
+      <div class="flex flex-col gap-2">
+        <button onclick="confirmReset('current')" id="ui-reset-current" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold transition-all">Réinitialiser ce niveau</button>
+        <button onclick="confirmReset('all')" id="ui-reset-all" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition-all">Tout réinitialiser (tous les niveaux)</button>
+        <button onclick="closeResetModal()" id="ui-reset-cancel" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-all">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale : Victoire -->
+  <div id="victory-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div id="victory-card" class="bg-slate-900 border-2 border-emerald-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl animate-pop">
+      <div id="victory-icon" class="text-6xl mb-3">🏆</div>
+      <h2 id="victory-title" class="text-2xl font-extrabold text-white mb-2">Félicitations !</h2>
+      <p id="victory-desc" class="text-sm text-slate-300 mb-5"></p>
+      <button onclick="closeVictoryModal()" id="ui-victory-close" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all">Continuer</button>
+    </div>
+  </div>
+
   <script>
-    // Dictionnaire complet des pays et territoires (ISO 3166-1 numérique -> { fr, en })
-    const COUNTRIES_DB = {
-      "004": { fr: "Afghanistan", en: "Afghanistan" },
-      "008": { fr: "Albanie", en: "Albania" },
-      "010": { fr: "Antarctique", en: "Antarctica" },
-      "012": { fr: "Algérie", en: "Algeria" },
-      "016": { fr: "Samoa américaines", en: "American Samoa" },
-      "020": { fr: "Andorre", en: "Andorra" },
-      "024": { fr: "Angola", en: "Angola" },
-      "028": { fr: "Antigua-et-Barbuda", en: "Antigua and Barbuda" },
-      "031": { fr: "Azerbaïdjan", en: "Azerbaijan" },
-      "032": { fr: "Argentine", en: "Argentina" },
-      "036": { fr: "Australie", en: "Australia" },
-      "040": { fr: "Autriche", en: "Austria" },
-      "044": { fr: "Bahamas", en: "Bahamas" },
-      "048": { fr: "Bahreïn", en: "Bahrain" },
-      "050": { fr: "Bangladesh", en: "Bangladesh" },
-      "051": { fr: "Arménie", en: "Armenia" },
-      "052": { fr: "Barbade", en: "Barbados" },
-      "056": { fr: "Belgique", en: "Belgium" },
-      "060": { fr: "Bermudes", en: "Bermuda" },
-      "064": { fr: "Bhoutan", en: "Bhutan" },
-      "068": { fr: "Bolivie", en: "Bolivia" },
-      "070": { fr: "Bosnie-Herzégovine", en: "Bosnia and Herzegovina" },
-      "072": { fr: "Botswana", en: "Botswana" },
-      "076": { fr: "Brésil", en: "Brazil" },
-      "084": { fr: "Belize", en: "Belize" },
-      "090": { fr: "Îles Salomon", en: "Solomon Islands" },
-      "092": { fr: "Îles Vierges britanniques", en: "British Virgin Islands" },
-      "096": { fr: "Brunei", en: "Brunei" },
-      "100": { fr: "Bulgarie", en: "Bulgaria" },
-      "104": { fr: "Birmanie", en: "Myanmar" },
-      "108": { fr: "Burundi", en: "Burundi" },
-      "112": { fr: "Biélorussie", en: "Belarus" },
-      "116": { fr: "Cambodge", en: "Cambodia" },
-      "120": { fr: "Cameroun", en: "Cameroon" },
-      "124": { fr: "Canada", en: "Canada" },
-      "132": { fr: "Cap-Vert", en: "Cape Verde" },
-      "136": { fr: "Îles Caïmans", en: "Cayman Islands" },
-      "140": { fr: "République centrafricaine", en: "Central African Republic" },
-      "144": { fr: "Sri Lanka", en: "Sri Lanka" },
-      "148": { fr: "Tchad", en: "Chad" },
-      "152": { fr: "Chili", en: "Chile" },
-      "156": { fr: "Chine", en: "China" },
-      "158": { fr: "Taïwan", en: "Taiwan" },
-      "170": { fr: "Colombie", en: "Colombia" },
-      "174": { fr: "Comores", en: "Comoros" },
-      "175": { fr: "Mayotte", en: "Mayotte" },
-      "178": { fr: "République du Congo", en: "Republic of the Congo" },
-      "180": { fr: "République démocratique du Congo", en: "Democratic Republic of the Congo" },
-      "184": { fr: "Îles Cook", en: "Cook Islands" },
-      "188": { fr: "Costa Rica", en: "Costa Rica" },
-      "191": { fr: "Croatie", en: "Croatia" },
-      "192": { fr: "Cuba", en: "Cuba" },
-      "196": { fr: "Chypre", en: "Cyprus" },
-      "203": { fr: "Tchéquie", en: "Czechia" },
-      "204": { fr: "Bénin", en: "Benin" },
-      "208": { fr: "Danemark", en: "Denmark" },
-      "212": { fr: "Dominique", en: "Dominica" },
-      "214": { fr: "République dominicaine", en: "Dominican Republic" },
-      "218": { fr: "Équateur", en: "Ecuador" },
-      "222": { fr: "Salvador", en: "El Salvador" },
-      "226": { fr: "Guinée équatoriale", en: "Equatorial Guinea" },
-      "231": { fr: "Éthiopie", en: "Ethiopia" },
-      "232": { fr: "Érythrée", en: "Eritrea" },
-      "233": { fr: "Estonie", en: "Estonia" },
-      "234": { fr: "Îles Féroé", en: "Faroe Islands" },
-      "238": { fr: "Îles Falkland", en: "Falkland Islands" },
-      "242": { fr: "Fidji", en: "Fiji" },
-      "246": { fr: "Finlande", en: "Finland" },
-      "250": { fr: "France", en: "France" },
-      "254": { fr: "Guyane", en: "French Guiana" },
-      "258": { fr: "Polynésie française", en: "French Polynesia" },
-      "260": { fr: "Terres australes et antarctiques françaises", en: "French Southern and Antarctic Lands" },
-      "262": { fr: "Djibouti", en: "Djibouti" },
-      "266": { fr: "Gabon", en: "Gabon" },
-      "268": { fr: "Géorgie", en: "Georgia" },
-      "270": { fr: "Gambie", en: "Gambia" },
-      "275": { fr: "Palestine", en: "Palestine" },
-      "276": { fr: "Allemagne", en: "Germany" },
-      "288": { fr: "Ghana", en: "Ghana" },
-      "296": { fr: "Kiribati", en: "Kiribati" },
-      "300": { fr: "Grèce", en: "Greece" },
-      "304": { fr: "Groenland", en: "Greenland" },
-      "308": { fr: "Grenade", en: "Grenada" },
-      "312": { fr: "Guadeloupe", en: "Guadeloupe" },
-      "316": { fr: "Guam", en: "Guam" },
-      "320": { fr: "Guatemala", en: "Guatemala" },
-      "324": { fr: "Guinée", en: "Guinea" },
-      "328": { fr: "Guyana", en: "Guyana" },
-      "332": { fr: "Haïti", en: "Haiti" },
-      "336": { fr: "Vatican", en: "Vatican City" },
-      "340": { fr: "Honduras", en: "Honduras" },
-      "344": { fr: "Hong Kong", en: "Hong Kong" },
-      "348": { fr: "Hongrie", en: "Hungary" },
-      "352": { fr: "Islande", en: "Iceland" },
-      "356": { fr: "Inde", en: "India" },
-      "360": { fr: "Indonésie", en: "Indonesia" },
-      "364": { fr: "Iran", en: "Iran" },
-      "368": { fr: "Irak", en: "Iraq" },
-      "372": { fr: "Irlande", en: "Ireland" },
-      "376": { fr: "Israël", en: "Israel" },
-      "380": { fr: "Italie", en: "Italy" },
-      "383": { fr: "Kosovo", en: "Kosovo" },
-      "384": { fr: "Côte d'Ivoire", en: "Ivory Coast" },
-      "388": { fr: "Jamaïque", en: "Jamaica" },
-      "392": { fr: "Japon", en: "Japan" },
-      "398": { fr: "Kazakhstan", en: "Kazakhstan" },
-      "400": { fr: "Jordanie", en: "Jordan" },
-      "404": { fr: "Kenya", en: "Kenya" },
-      "408": { fr: "Corée du Nord", en: "North Korea" },
-      "410": { fr: "Corée du Sud", en: "South Korea" },
-      "414": { fr: "Koweït", en: "Kuwait" },
-      "417": { fr: "Kirghizistan", en: "Kyrgyzstan" },
-      "418": { fr: "Laos", en: "Laos" },
-      "422": { fr: "Liban", en: "Lebanon" },
-      "426": { fr: "Lesotho", en: "Lesotho" },
-      "428": { fr: "Lettonie", en: "Latvia" },
-      "430": { fr: "Liberia", en: "Liberia" },
-      "434": { fr: "Libye", en: "Libya" },
-      "438": { fr: "Liechtenstein", en: "Liechtenstein" },
-      "440": { fr: "Lituanie", en: "Lithuania" },
-      "442": { fr: "Luxembourg", en: "Luxembourg" },
-      "446": { fr: "Macao", en: "Macau" },
-      "450": { fr: "Madagascar", en: "Madagascar" },
-      "454": { fr: "Malawi", en: "Malawi" },
-      "458": { fr: "Malaisie", en: "Malaysia" },
-      "462": { fr: "Maldives", en: "Maldives" },
-      "466": { fr: "Mali", en: "Mali" },
-      "470": { fr: "Malte", en: "Malta" },
-      "474": { fr: "Martinique", en: "Martinique" },
-      "478": { fr: "Mauritanie", en: "Mauritania" },
-      "480": { fr: "Maurice", en: "Mauritius" },
-      "484": { fr: "Mexique", en: "Mexico" },
-      "492": { fr: "Monaco", en: "Monaco" },
-      "496": { fr: "Mongolie", en: "Mongolia" },
-      "498": { fr: "Moldavie", en: "Moldova" },
-      "499": { fr: "Monténégro", en: "Montenegro" },
-      "504": { fr: "Maroc", en: "Morocco" },
-      "508": { fr: "Mozambique", en: "Mozambique" },
-      "512": { fr: "Oman", en: "Oman" },
-      "516": { fr: "Namibie", en: "Namibia" },
-      "520": { fr: "Nauru", en: "Nauru" },
-      "524": { fr: "Népal", en: "Nepal" },
-      "528": { fr: "Pays-Bas", en: "Netherlands" },
-      "540": { fr: "Nouvelle-Calédonie", en: "New Caledonia" },
-      "548": { fr: "Vanuatu", en: "Vanuatu" },
-      "554": { fr: "Nouvelle-Zélande", en: "New Zealand" },
-      "558": { fr: "Nicaragua", en: "Nicaragua" },
-      "562": { fr: "Niger", en: "Niger" },
-      "566": { fr: "Nigeria", en: "Nigeria" },
-      "570": { fr: "Niue", en: "Niue" },
-      "578": { fr: "Norvège", en: "Norway" },
-      "583": { fr: "Micronésie", en: "Micronesia" },
-      "584": { fr: "Îles Marshall", en: "Marshall Islands" },
-      "585": { fr: "Palaos", en: "Palau" },
-      "586": { fr: "Pakistan", en: "Pakistan" },
-      "591": { fr: "Panama", en: "Panama" },
-      "598": { fr: "Papouasie-Nouvelle-Guinée", en: "Papua New Guinea" },
-      "600": { fr: "Paraguay", en: "Paraguay" },
-      "604": { fr: "Pérou", en: "Peru" },
-      "608": { fr: "Philippines", en: "Philippines" },
-      "616": { fr: "Pologne", en: "Poland" },
-      "620": { fr: "Portugal", en: "Portugal" },
-      "624": { fr: "Guinée-Bissau", en: "Guinea-Bissau" },
-      "626": { fr: "Timor oriental", en: "Timor-Leste" },
-      "630": { fr: "Porto Rico", en: "Puerto Rico" },
-      "634": { fr: "Qatar", en: "Qatar" },
-      "638": { fr: "La Réunion", en: "Réunion" },
-      "642": { fr: "Roumanie", en: "Romania" },
-      "643": { fr: "Russie", en: "Russia" },
-      "646": { fr: "Rwanda", en: "Rwanda" },
-      "659": { fr: "Saint-Christophe-et-Niévès", en: "Saint Kitts and Nevis" },
-      "662": { fr: "Sainte-Lucie", en: "Saint Lucia" },
-      "666": { fr: "Saint-Pierre-et-Miquelon", en: "Saint Pierre and Miquelon" },
-      "670": { fr: "Saint-Vincent-et-les-Grenadines", en: "Saint Vincent and the Grenadines" },
-      "674": { fr: "Saint-Marin", en: "San Marino" },
-      "678": { fr: "Sao Tomé-et-Principe", en: "Sao Tome and Principe" },
-      "682": { fr: "Arabie saoudite", en: "Saudi Arabia" },
-      "686": { fr: "Sénégal", en: "Senegal" },
-      "688": { fr: "Serbie", en: "Serbia" },
-      "690": { fr: "Seychelles", en: "Seychelles" },
-      "694": { fr: "Sierra Leone", en: "Sierra Leone" },
-      "702": { fr: "Singapour", en: "Singapore" },
-      "703": { fr: "Slovaquie", en: "Slovakia" },
-      "704": { fr: "Viêt Nam", en: "Vietnam" },
-      "705": { fr: "Slovénie", en: "Slovenia" },
-      "706": { fr: "Somalie", en: "Somalia" },
-      "710": { fr: "Afrique du Sud", en: "South Africa" },
-      "716": { fr: "Zimbabwe", en: "Zimbabwe" },
-      "724": { fr: "Espagne", en: "Spain" },
-      "728": { fr: "Soudan du Sud", en: "South Sudan" },
-      "729": { fr: "Soudan", en: "Sudan" },
-      "732": { fr: "Sahara occidental", en: "Western Sahara" },
-      "740": { fr: "Suriname", en: "Suriname" },
-      "748": { fr: "Eswatini", en: "Eswatini" },
-      "752": { fr: "Suède", en: "Sweden" },
-      "756": { fr: "Suisse", en: "Switzerland" },
-      "760": { fr: "Syrie", en: "Syria" },
-      "762": { fr: "Tadjikistan", en: "Tajikistan" },
-      "764": { fr: "Thaïlande", en: "Thailand" },
-      "768": { fr: "Togo", en: "Togo" },
-      "776": { fr: "Tonga", en: "Tonga" },
-      "780": { fr: "Trinité-et-Tobago", en: "Trinidad and Tobago" },
-      "784": { fr: "Émirats arabes unis", en: "United Arab Emirates" },
-      "788": { fr: "Tunisie", en: "Tunisia" },
-      "792": { fr: "Turquie", en: "Turkey" },
-      "795": { fr: "Turkménistan", en: "Turkmenistan" },
-      "798": { fr: "Tuvalu", en: "Tuvalu" },
-      "800": { fr: "Ouganda", en: "Uganda" },
-      "804": { fr: "Ukraine", en: "Ukraine" },
-      "807": { fr: "Macédoine du Nord", en: "North Macedonia" },
-      "818": { fr: "Égypte", en: "Egypt" },
-      "826": { fr: "Royaume-Uni", en: "United Kingdom" },
-      "834": { fr: "Tanzanie", en: "Tanzania" },
-      "840": { fr: "États-Unis", en: "United States" },
-      "854": { fr: "Burkina Faso", en: "Burkina Faso" },
-      "858": { fr: "Uruguay", en: "Uruguay" },
-      "860": { fr: "Ouzbékistan", en: "Uzbekistan" },
-      "862": { fr: "Venezuela", en: "Venezuela" },
-      "876": { fr: "Wallis-et-Futuna", en: "Wallis and Futuna" },
-      "882": { fr: "Samoa", en: "Samoa" },
-      "887": { fr: "Yémen", en: "Yemen" },
-      "894": { fr: "Zambie", en: "Zambia" },
-      "GB-ENG": { fr: "Angleterre", en: "England" },
-      "GB-SCT": { fr: "Écosse", en: "Scotland" },
-      "GB-WLS": { fr: "Pays de Galles", en: "Wales" },
-      "GB-NIR": { fr: "Irlande du Nord", en: "Northern Ireland" },
-      "OC-ATL": { fr: "Océan Atlantique", en: "Atlantic Ocean" },
-      "OC-PAC": { fr: "Océan Pacifique", en: "Pacific Ocean" },
-      "OC-IND": { fr: "Océan Indien", en: "Indian Ocean" },
-      "OC-ARC": { fr: "Océan Arctique", en: "Arctic Ocean" },
-      "OC-SOU": { fr: "Océan Austral", en: "Southern Ocean" },
-      "SEA-MED": { fr: "Mer Méditerranée", en: "Mediterranean Sea" },
-      "SEA-CAR": { fr: "Mer des Caraïbes", en: "Caribbean Sea" },
-      "SEA-RED": { fr: "Mer Rouge", en: "Red Sea" },
-      "SEA-BLK": { fr: "Mer Noire", en: "Black Sea" },
-      "SEA-BAL": { fr: "Mer Baltique", en: "Baltic Sea" },
-      "SEA-NTH": { fr: "Mer du Nord", en: "North Sea" },
-      "SEA-CAS": { fr: "Mer Caspienne", en: "Caspian Sea" },
-      "SEA-SCS": { fr: "Mer de Chine méridionale", en: "South China Sea" },
-      "SEA-ARA": { fr: "Mer d'Arabie", en: "Arabian Sea" },
-      "SEA-MEX": { fr: "Golfe du Mexique", en: "Gulf of Mexico" }
-    };
+    // =========================================================================
+    // 1. DONNÉES & TRADUCTIONS
+    // =========================================================================
+    const STORAGE_KEY = "geoquiz_world_v3";
 
-    // Coordonnées de secours [longitude, latitude] pour les micro-états et îles
-    const FALLBACK_COORDS = {
-      "175": [45.1662, -12.8275],   // Mayotte
-      "254": [-53.1258, 3.9339],    // Guyane
-      "312": [-61.551, 16.265],     // Guadeloupe
-      "336": [12.4534, 41.9029],    // Vatican
-      "438": [9.5554, 47.166],      // Liechtenstein
-      "474": [-61.0242, 14.6415],   // Martinique
-      "492": [7.4246, 43.7384],     // Monaco
-      "638": [55.5364, -21.1151],   // La Réunion
-      "666": [-56.2711, 46.8852],   // Saint-Pierre-et-Miquelon
-      "674": [12.4578, 43.9424],    // Saint-Marin
-      "798": [179.194, -8.521],     // Tuvalu
-      "876": [-176.2, -13.3],       // Wallis-et-Futuna
-      "GB-ENG": [-1.5, 52.5],       // Angleterre
-      "GB-SCT": [-4.2, 56.8],       // Écosse
-      "GB-WLS": [-3.7, 52.3],       // Pays de Galles
-      "GB-NIR": [-6.6, 54.6]        // Irlande du Nord
-    };
-
-    // Coordonnées [longitude, latitude] pour les océans et mers
-    const WATER_COORDS = {
-      "OC-ATL": [-35, 15],
-      "OC-PAC": [-150, 0],
-      "OC-IND": [75, -20],
-      "OC-ARC": [0, 82],
-      "OC-SOU": [0, -65],
-      "SEA-MED": [18, 35],
-      "SEA-CAR": [-75, 15],
-      "SEA-RED": [38, 20],
-      "SEA-BLK": [34, 43],
-      "SEA-BAL": [20, 58],
-      "SEA-NTH": [3, 56],
-      "SEA-CAS": [51, 42],
-      "SEA-SCS": [114, 12],
-      "SEA-ARA": [65, 15],
-      "SEA-MEX": [-90, 25]
-    };
-
-    // Variantes acceptées (FR & EN)
-    const ALIASES = {
-      "840": ["etats unis", "usa", "us", "united states of america", "america"],
-      "826": ["grande bretagne", "royaume uni", "uk", "great britain"],
-      "GB-WLS": ["galles", "pays de galles", "wales"],
-      "GB-NIR": ["ulster", "irlande du nord", "northern ireland"],
-      "180": ["rdc", "congo kinshasa", "drc", "dr congo"],
-      "178": ["congo", "congo brazzaville"],
-      "203": ["republique tcheque", "czech republic"],
-      "104": ["myanmar", "burma", "birmanie"],
-      "704": ["vietnam", "viet nam"],
-      "748": ["swaziland", "eswatini"],
-      "807": ["macedoine", "macedonia"],
-      "384": ["cote d ivoire", "cote divoire", "cote d'ivoire"],
-      "784": ["emirats", "eau", "uae"],
-      "238": ["iles malouines", "malouines", "falkland", "falklands"],
-      "260": ["taaf", "terres australes francaises", "terres australes et antarctiques francaises", "french southern territories"],
-      "336": ["saint siege", "holy see", "vatican"],
-      "254": ["guyane francaise", "french guiana"],
-      "638": ["reunion", "la reunion"],
-      "OC-ATL": ["atlantique", "atlantic"],
-      "OC-PAC": ["pacifique", "pacific"],
-      "OC-IND": ["indien", "indian"],
-      "OC-ARC": ["arctique", "arctic"],
-      "OC-SOU": ["austral", "antarctique", "southern ocean", "antarctic ocean"],
-      "SEA-MED": ["mediterranee", "mediterranean"],
-      "SEA-CAR": ["caraibes", "caribbean"],
-      "SEA-CAS": ["caspienne", "caspian"],
-      "SEA-SCS": ["mer de chine", "south china sea"]
-    };
-
-    // Traductions de l'interface
     const I18N = {
       fr: {
         subtitle: "Cliquez sur un pays pour le nommer",
-        lvlLabel: "Niv.",
-        lvlDescs: { 1: "(+1 lettre)", 2: "(1ère lettre)", 3: "(Tirets)", 4: "(Sans aide)" },
-        listBtn: "Liste",
-        rulesBtn: "Règles",
-        resetBtn: "Réinitialiser",
-        foundLabel: "Trouvés :",
-        remainingLabel: "Restants :",
+        found: "Trouvés :",
+        remaining: "Restants :",
+        listBtn: "📋 Liste",
+        rulesBtn: "❓ Règles",
+        resetBtn: "🔄 Réinitialiser",
         loading: "Chargement de la carte du monde...",
-        selectedLabel: "Territoire sélectionné",
-        hintLabel: "Indice",
+        selected: "Territoire sélectionné",
+        placeholder: "Nom du pays...",
+        checkBtn: "Vérifier",
         revealBtn: "+1 lettre",
-        inputPlaceholder: "Entrez le nom du pays...",
-        verifyBtn: "Vérifier",
-        wrongMsg: "Incorrect, essayez encore !",
-        alreadyFound: "a déjà été trouvé !",
-        bravo: "Bravo !",
-        listTitle: "Liste des pays & territoires",
-        listSub: "Nom uniquement (ordre alphabétique)",
-        searchPlaceholder: "Rechercher...",
-        resetModalTitle: "Réinitialiser la progression ?",
-        resetModalDesc: "Choisissez si vous souhaitez remettre à zéro uniquement le niveau actuel ou toute votre progression sur tous les niveaux.",
-        resetCurrentBtn: "Réinitialiser le niveau actuel",
-        resetAllBtn: "Tout réinitialiser (tous les niveaux)",
-        resetCancelBtn: "Annuler",
-        resetCurrentDone: "Niveau actuel réinitialisé !",
-        resetAllDone: "Toute la progression a été réinitialisée !",
+        listTitle: "Liste des territoires",
+        listSearch: "Rechercher un territoire...",
         rulesTitle: "Règles du jeu",
-        rulesCloseBtn: "Compris !",
-        rulesHtml: `
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">🎯 Objectif</h4>
-            <p>Retrouvez le nom de tous les pays et territoires du monde en cliquant directement sur la carte. Les majuscules, minuscules et accents ne sont pas obligatoires.</p>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 Les 4 Niveaux</h4>
-            <ul class="space-y-1.5 list-disc list-inside text-slate-300">
-              <li><span class="font-semibold text-blue-300">Niveau 1 (+1 lettre) :</span> Vous pouvez révéler des lettres une par une grâce au bouton <em>+1 lettre</em>.</li>
-              <li><span class="font-semibold text-blue-300">Niveau 2 (1ère lettre) :</span> Seule la première lettre et le nombre de lettres sont affichés.</li>
-              <li><span class="font-semibold text-blue-300">Niveau 3 (Tirets) :</span> Uniquement le nombre de lettres sous forme de tirets.</li>
-              <li><span class="font-semibold text-blue-300">Niveau 4 (Sans aide) :</span> Aucun indice ! Trouvez le pays de mémoire.</li>
-            </ul>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">🗺️ Contrôles &amp; Outils</h4>
-            <p>Zoomez avec la molette ou les boutons en bas à droite, déplacez la carte en glissant, et utilisez le bouton <strong>Liste</strong> pour consulter les noms des territoires.</p>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">💾 Sauvegarde automatique</h4>
-            <p>Votre progression est sauvegardée automatiquement sur votre appareil pour chaque niveau. Vous pouvez tout remettre à zéro via le bouton <strong>Réinitialiser</strong>.</p>
-          </div>
-        `
+        rulesClose: "Compris !",
+        resetTitle: "Réinitialiser la progression",
+        resetDesc: "Que souhaitez-vous réinitialiser ?",
+        resetCurrent: "Réinitialiser ce niveau",
+        resetAll: "Tout réinitialiser (tous les niveaux)",
+        resetCancel: "Annuler",
+        victoryClose: "Continuer",
+        correct: "✅ Bravo !",
+        wrong: "❌ Ce n'est pas ça, essaie encore !",
+        alreadyFound: "Déjà trouvé !",
+        resetDoneCurrent: "Niveau réinitialisé !",
+        resetDoneAll: "Toute la progression a été réinitialisée !",
+        noHintNeeded: "Aucune aide à ce niveau !",
+        regionHintPrefix: "📍 Secteur : ",
+        levels: {
+          1: { label: "Niv. 1", desc: "(+1 lettre)" },
+          2: { label: "Niv. 2", desc: "(1ère lettre)" },
+          3: { label: "Niv. 3", desc: "(Tirets)" },
+          4: { label: "Niv. 4", desc: "(Sans aide)" },
+          5: { label: "Niv. 5", desc: "(Drapeaux)" }
+        },
+        rulesBody: `
+          <p><strong>Objectif :</strong> Retrouvez le nom de tous les pays, territoires, micro-états, mers et océans sur la carte du monde.</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Niveau 1 (+1 lettre) :</strong> Nombre de lettres affiché, avec un bouton pour révéler une lettre à la fois.</li>
+            <li><strong>Niveau 2 (1ère lettre) :</strong> La première lettre et le nombre de tirets sont affichés.</li>
+            <li><strong>Niveau 3 (Tirets) :</strong> Uniquement le nombre de tirets.</li>
+            <li><strong>Niveau 4 (Sans aide) :</strong> Aucun indice, tapez directement le nom !</li>
+            <li><strong>Niveau 5 (Drapeaux) :</strong> Identifiez le territoire grâce à son drapeau.</li>
+          </ul>
+          <p><strong>Astuce :</strong> Dans la <em>Liste</em>, cliquez sur 📍 à côté d'un territoire pour connaître son secteur géographique approximatif.</p>
+        `,
+        victory: {
+          1: { icon: "🌟", title: "Niveau 1 terminé !", desc: "Bravo, vous avez complété la carte avec l'aide des lettres !" },
+          2: { icon: "🧭", title: "Niveau 2 terminé !", desc: "Superbe maîtrise ! Place maintenant aux tirets seuls." },
+          3: { icon: "🗺️", title: "Niveau 3 terminé !", desc: "Impressionnant ! Vous connaissez le monde sur le bout des doigts." },
+          4: { icon: "👑", title: "Maître du Monde !", desc: "Incroyable ! Vous avez réussi le niveau le plus difficile sans aucune aide !" },
+          5: { icon: "🚩", title: "Expert des Drapeaux !", desc: "Vous avez associé tous les drapeaux aux bons territoires !" }
+        }
       },
       en: {
         subtitle: "Click on a country to name it",
-        lvlLabel: "Lvl.",
-        lvlDescs: { 1: "(+1 letter)", 2: "(1st letter)", 3: "(Dashes)", 4: "(No hint)" },
-        listBtn: "List",
-        rulesBtn: "Rules",
-        resetBtn: "Reset",
-        foundLabel: "Found:",
-        remainingLabel: "Left:",
+        found: "Found:",
+        remaining: "Left:",
+        listBtn: "📋 List",
+        rulesBtn: "❓ Rules",
+        resetBtn: "🔄 Reset",
         loading: "Loading world map...",
-        selectedLabel: "Selected territory",
-        hintLabel: "Hint",
+        selected: "Selected territory",
+        placeholder: "Country name...",
+        checkBtn: "Check",
         revealBtn: "+1 letter",
-        inputPlaceholder: "Enter country name...",
-        verifyBtn: "Check",
-        wrongMsg: "Incorrect, try again!",
-        alreadyFound: "has already been found!",
-        bravo: "Well done!",
-        listTitle: "Countries & territories list",
-        listSub: "Names only (alphabetical order)",
-        searchPlaceholder: "Search...",
-        resetModalTitle: "Reset progress?",
-        resetModalDesc: "Choose whether to reset only the current level or your entire progress across all levels.",
-        resetCurrentBtn: "Reset current level",
-        resetAllBtn: "Reset all levels",
-        resetCancelBtn: "Cancel",
-        resetCurrentDone: "Current level has been reset!",
-        resetAllDone: "All progress has been reset!",
+        listTitle: "Territories List",
+        listSearch: "Search a territory...",
         rulesTitle: "Game Rules",
-        rulesCloseBtn: "Got it!",
-        rulesHtml: `
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">🎯 Objective</h4>
-            <p>Find the name of every country and territory in the world by clicking directly on the map. Capitalization and accents are not required.</p>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 The 4 Levels</h4>
-            <ul class="space-y-1.5 list-disc list-inside text-slate-300">
-              <li><span class="font-semibold text-blue-300">Level 1 (+1 letter):</span> You can reveal letters one by one using the <em>+1 letter</em> button.</li>
-              <li><span class="font-semibold text-blue-300">Level 2 (1st letter):</span> Only the first letter and word length are shown.</li>
-              <li><span class="font-semibold text-blue-300">Level 3 (Dashes):</span> Only the number of letters is shown as dashes.</li>
-              <li><span class="font-semibold text-blue-300">Level 4 (No hint):</span> No hints at all! Name the country from memory.</li>
-            </ul>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">🗺️ Controls &amp; Tools</h4>
-            <p>Zoom using your mouse wheel or the bottom-right buttons, drag to pan the map, and use the <strong>List</strong> button to browse territory names.</p>
-          </div>
-          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1 text-sm">💾 Auto-Save</h4>
-            <p>Your progress is automatically saved on your device for each level. You can reset a level or your entire progress using the <strong>Reset</strong> button.</p>
-          </div>
-        `
+        rulesClose: "Got it!",
+        resetTitle: "Reset Progress",
+        resetDesc: "What would you like to reset?",
+        resetCurrent: "Reset current level",
+        resetAll: "Reset all levels",
+        resetCancel: "Cancel",
+        victoryClose: "Continue",
+        correct: "✅ Correct!",
+        wrong: "❌ Not quite, try again!",
+        alreadyFound: "Already found!",
+        resetDoneCurrent: "Current level reset!",
+        resetDoneAll: "All progress has been reset!",
+        noHintNeeded: "No hint at this level!",
+        regionHintPrefix: "📍 Area: ",
+        levels: {
+          1: { label: "Lvl 1", desc: "(+1 letter)" },
+          2: { label: "Lvl 2", desc: "(1st letter)" },
+          3: { label: "Lvl 3", desc: "(Dashes)" },
+          4: { label: "Lvl 4", desc: "(No hint)" },
+          5: { label: "Lvl 5", desc: "(Flags)" }
+        },
+        rulesBody: `
+          <p><strong>Goal:</strong> Find the names of all countries, territories, microstates, seas and oceans on the world map.</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Level 1 (+1 letter):</strong> Letter count shown, with a button to reveal one letter at a time.</li>
+            <li><strong>Level 2 (1st letter):</strong> First letter and dashes are displayed.</li>
+            <li><strong>Level 3 (Dashes):</strong> Only dashes are shown.</li>
+            <li><strong>Level 4 (No hint):</strong> No hints at all!</li>
+            <li><strong>Level 5 (Flags):</strong> Identify each territory from its flag.</li>
+          </ul>
+          <p><strong>Tip:</strong> In the <em>List</em>, click 📍 next to a territory to get its approximate geographic area.</p>
+        `,
+        victory: {
+          1: { icon: "🌟", title: "Level 1 Complete!", desc: "Great job completing the map with letter hints!" },
+          2: { icon: "🧭", title: "Level 2 Complete!", desc: "Awesome! Now try with dashes only." },
+          3: { icon: "🗺️", title: "Level 3 Complete!", desc: "Impressive geographic knowledge!" },
+          4: { icon: "👑", title: "World Master!", desc: "Unbelievable! You beat the hardest level with zero hints!" },
+          5: { icon: "🚩", title: "Flag Expert!", desc: "You matched every flag to its territory!" }
+        }
       }
     };
 
-    const STORAGE_KEY = "geoquiz_save_v1";
+    // Territoires spéciaux (cercles cliquables) : micro-états, DOM-TOM, nations du UK, mers & océans
+    const EXTRA_MARKERS = [
+      // Micro-états européens & Pacifique
+      { id: "492", fr: "Monaco", en: "Monaco", coords: [7.4246, 43.7384], regionFr: "Europe du Sud (Côte d'Azur)", regionEn: "Southern Europe (French Riviera)", iso2: "mc", aliases: [] },
+      { id: "674", fr: "Saint-Marin", en: "San Marino", coords: [12.4578, 43.9424], regionFr: "Europe du Sud (enclavé en Italie)", regionEn: "Southern Europe (inside Italy)", iso2: "sm", aliases: ["san marino"] },
+      { id: "336", fr: "Vatican", en: "Vatican City", coords: [12.4534, 41.9029], regionFr: "Europe du Sud (Rome)", regionEn: "Southern Europe (Rome)", iso2: "va", aliases: ["saint siege", "holy see", "vatican city"] },
+      { id: "438", fr: "Liechtenstein", en: "Liechtenstein", coords: [9.5554, 47.1660], regionFr: "Europe centrale (entre Suisse et Autriche)", regionEn: "Central Europe (between Switzerland & Austria)", iso2: "li", aliases: [] },
+      { id: "798", fr: "Tuvalu", en: "Tuvalu", coords: [179.194, -8.5211], regionFr: "Océanie / Polynésie (Pacifique)", regionEn: "Oceania / Polynesia (Pacific)", iso2: "tv", aliases: [] },
+      // DOM-TOM français
+      { id: "474", fr: "Martinique", en: "Martinique", coords: [-61.0242, 14.6415], regionFr: "Caraïbes (Petites Antilles)", regionEn: "Caribbean (Lesser Antilles)", iso2: "mq", aliases: [] },
+      { id: "312", fr: "Guadeloupe", en: "Guadeloupe", coords: [-61.551, 16.265], regionFr: "Caraïbes (Petites Antilles)", regionEn: "Caribbean (Lesser Antilles)", iso2: "gp", aliases: [] },
+      { id: "254", fr: "Guyane", en: "French Guiana", coords: [-53.1258, 3.9339], regionFr: "Amérique du Sud (nord-est)", regionEn: "South America (northeast)", iso2: "gf", aliases: ["guyane francaise", "french guiana"] },
+      { id: "876", fr: "Wallis-et-Futuna", en: "Wallis and Futuna", coords: [-176.1745, -13.2994], regionFr: "Océanie / Polynésie (Pacifique)", regionEn: "Oceania / Polynesia (Pacific)", iso2: "wf", aliases: ["wallis et futuna"] },
+      { id: "638", fr: "La Réunion", en: "Réunion", coords: [55.5364, -21.1151], regionFr: "Océan Indien (est de Madagascar)", regionEn: "Indian Ocean (east of Madagascar)", iso2: "re", aliases: ["reunion"] },
+      { id: "175", fr: "Mayotte", en: "Mayotte", coords: [45.1662, -12.8275], regionFr: "Océan Indien (canal du Mozambique)", regionEn: "Indian Ocean (Mozambique Channel)", iso2: "yt", aliases: [] },
+      { id: "666", fr: "Saint-Pierre-et-Miquelon", en: "Saint Pierre and Miquelon", coords: [-56.2711, 46.8852], regionFr: "Amérique du Nord (sud de Terre-Neuve)", regionEn: "North America (south of Newfoundland)", iso2: "pm", aliases: ["saint pierre et miquelon"] },
+      // Nations constitutives du Royaume-Uni
+      { id: "UK-ENG", fr: "Angleterre", en: "England", coords: [-1.1743, 52.3555], regionFr: "Europe du Nord (Grande-Bretagne)", regionEn: "Northern Europe (Great Britain)", iso2: "gb-eng", aliases: ["england"] },
+      { id: "UK-SCO", fr: "Écosse", en: "Scotland", coords: [-4.2026, 56.4907], regionFr: "Europe du Nord (nord de la Grande-Bretagne)", regionEn: "Northern Europe (northern Great Britain)", iso2: "gb-sct", aliases: ["ecosse", "scotland"] },
+      { id: "UK-WAL", fr: "Pays de Galles", en: "Wales", coords: [-3.7837, 52.1307], regionFr: "Europe du Nord (ouest de la Grande-Bretagne)", regionEn: "Northern Europe (western Great Britain)", iso2: "gb-wls", aliases: ["wales"] },
+      { id: "UK-NIR", fr: "Irlande du Nord", en: "Northern Ireland", coords: [-6.4923, 54.7877], regionFr: "Europe du Nord (nord-est de l'Irlande)", regionEn: "Northern Europe (northeastern Ireland)", iso2: "gb", aliases: ["northern ireland"] },
+      // Mers et Océans
+      { id: "SEA-ATL-N", fr: "Océan Atlantique Nord", en: "North Atlantic Ocean", coords: [-40, 32], regionFr: "Entre Amérique du Nord et Europe/Afrique", regionEn: "Between North America and Europe/Africa", isSea: true, aliases: ["atlantique nord"] },
+      { id: "SEA-ATL-S", fr: "Océan Atlantique Sud", en: "South Atlantic Ocean", coords: [-15, -25], regionFr: "Entre Amérique du Sud et Afrique", regionEn: "Between South America and Africa", isSea: true, aliases: ["atlantique sud"] },
+      { id: "SEA-PAC-N", fr: "Océan Pacifique Nord", en: "North Pacific Ocean", coords: [-155, 28], regionFr: "Entre Asie et Amérique du Nord", regionEn: "Between Asia and North America", isSea: true, aliases: ["pacifique nord"] },
+      { id: "SEA-PAC-S", fr: "Océan Pacifique Sud", en: "South Pacific Ocean", coords: [-130, -25], regionFr: "Entre Océanie et Amérique du Sud", regionEn: "Between Oceania and South America", isSea: true, aliases: ["pacifique sud"] },
+      { id: "SEA-IND", fr: "Océan Indien", en: "Indian Ocean", coords: [75, -20], regionFr: "Entre Afrique, Asie et Australie", regionEn: "Between Africa, Asia and Australia", isSea: true, aliases: ["indian ocean"] },
+      { id: "SEA-ARC", fr: "Océan Arctique", en: "Arctic Ocean", coords: [0, 82], regionFr: "Pôle Nord", regionEn: "North Pole", isSea: true, aliases: ["arctic ocean"] },
+      { id: "SEA-SOU", fr: "Océan Austral", en: "Southern Ocean", coords: [20, -63], regionFr: "Autour de l'Antarctique", regionEn: "Around Antarctica", isSea: true, aliases: ["ocean antarctique", "southern ocean"] },
+      { id: "SEA-MED", fr: "Mer Méditerranée", en: "Mediterranean Sea", coords: [15, 35], regionFr: "Entre Europe, Afrique du Nord et Moyen-Orient", regionEn: "Between Europe, North Africa and Middle East", isSea: true, aliases: ["mediterranee", "mediterranean"] },
+      { id: "SEA-CAR", fr: "Mer des Caraïbes", en: "Caribbean Sea", coords: [-75, 15], regionFr: "Entre Amérique centrale et Antilles", regionEn: "Between Central America and Antilles", isSea: true, aliases: ["caraibes", "caribbean"] },
+      { id: "SEA-RED", fr: "Mer Rouge", en: "Red Sea", coords: [38.5, 20], regionFr: "Entre Afrique et Péninsule arabique", regionEn: "Between Africa and Arabian Peninsula", isSea: true, aliases: ["red sea"] },
+      { id: "SEA-BLK", fr: "Mer Noire", en: "Black Sea", coords: [34, 43], regionFr: "Entre Europe de l'Est et Asie mineure", regionEn: "Between Eastern Europe and Asia Minor", isSea: true, aliases: ["black sea"] },
+      { id: "SEA-CAS", fr: "Mer Caspienne", en: "Caspian Sea", coords: [51, 41], regionFr: "Entre Europe et Asie centrale", regionEn: "Between Europe and Central Asia", isSea: true, aliases: ["caspian sea"] },
+      { id: "SEA-BAL", fr: "Mer Baltique", en: "Baltic Sea", coords: [19, 58], regionFr: "Europe du Nord", regionEn: "Northern Europe", isSea: true, aliases: ["baltic sea"] },
+      { id: "SEA-NTH", fr: "Mer du Nord", en: "North Sea", coords: [3, 56], regionFr: "Entre Grande-Bretagne et Scandinavie", regionEn: "Between Great Britain and Scandinavia", isSea: true, aliases: ["north sea"] },
+      { id: "SEA-SCS", fr: "Mer de Chine méridionale", en: "South China Sea", coords: [114, 14], regionFr: "Asie du Sud-Est", regionEn: "Southeast Asia", isSea: true, aliases: ["south china sea"] }
+    ];
 
-    // État du jeu
-    let currentLang = "fr";
+    // Overrides & alias pour certains IDs TopoJSON
+    const SPECIAL_OVERRIDES = {
+      "383": { fr: "Kosovo", en: "Kosovo", aliases: ["kosovo"], iso2: "xk" },
+      "238": { fr: "Îles Falkland", en: "Falkland Islands", aliases: ["malouines", "iles malouines", "falkland", "falkland islands"], iso2: "fk" },
+      "260": { fr: "Terres australes et antarctiques françaises", en: "French Southern Territories", aliases: ["taaf", "terres australes", "french southern territories"], iso2: "tf" },
+      "250": { fr: "France", en: "France", aliases: ["france"], iso2: "fr" },
+      "826": { fr: "Royaume-Uni", en: "United Kingdom", aliases: ["uk", "royaume uni", "united kingdom", "grande bretagne"], iso2: "gb" },
+      "840": { fr: "États-Unis", en: "United States", aliases: ["usa", "etats unis", "united states", "us"], iso2: "us" },
+      "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" }
+    };
+
+    // =========================================================================
+    // 2. ÉTAT DU JEU
+    // =========================================================================
+    let lang = "fr";
     let currentLevel = 1;
-    let selectedCountryId = null;
-    // Progression sauvegardée par niveau (1 à 4)
-    let foundByLevel = { 1: [], 2: [], 3: [], 4: [] };
-    let revealedLettersCount = {}; // Pour le niveau 1 : { countryId: count }
-    let totalCountries = 0;
-    let countryCoords = {}; // { id: [lon, lat] } pour l'indice de secteur
+    let foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+    let revealedLetters = {}; // { countryId: count } pour le niveau 1
+    let selectedId = null;
 
-    // Éléments D3
-    let svg, g, zoom, path;
+    let countriesMap = {}; // id -> { id, fr, en, aliases, regionFr, regionEn, iso2, isSea }
+    let activeCountryIds = [];
 
-    // Sauvegarde dans localStorage
-    function saveState() {
-      try {
-        const state = {
-          currentLang,
-          currentLevel,
-          foundByLevel,
-          revealedLettersCount
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn("Impossible de sauvegarder dans localStorage :", e);
-      }
-    }
+    let svg, g, projection, path, zoom;
+    const frNames = new Intl.DisplayNames(["fr"], { type: "region" });
+    const enNames = new Intl.DisplayNames(["en"], { type: "region" });
 
-    // Chargement depuis localStorage
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const state = JSON.parse(raw);
-        if (state.currentLang === "fr" || state.currentLang === "en") {
-          currentLang = state.currentLang;
-        }
-        if ([1, 2, 3, 4].includes(state.currentLevel)) {
-          currentLevel = state.currentLevel;
-        }
-        if (state.foundByLevel) {
-          for (const lvl of [1, 2, 3, 4]) {
-            if (Array.isArray(state.foundByLevel[lvl])) {
-              foundByLevel[lvl] = state.foundByLevel[lvl];
-            }
-          }
-        }
-        if (state.revealedLettersCount && typeof state.revealedLettersCount === "object") {
-          revealedLettersCount = state.revealedLettersCount;
-        }
-      } catch (e) {
-        console.warn("Impossible de charger localStorage :", e);
-      }
-    }
-
-    function getFoundSet() {
-      return new Set(foundByLevel[currentLevel] || []);
-    }
-
+    // =========================================================================
+    // 3. UTILITAIRES
+    // =========================================================================
     function normalizeText(str) {
-      return str
+      return (str || "")
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[-'’]/g, " ")
+        .replace(/['’\-]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
     }
 
-    // Génère l'indice selon le niveau (1 à 4)
-    function generateHint(name, level, countryId) {
-      if (level === 4) return "";
-      const chars = Array.from(name);
-      const revealedCount = level === 1 ? (revealedLettersCount[countryId] || 1) : 1;
-
-      let letterIndex = 0;
-      return chars
-        .map((ch) => {
-          if (ch === " " || ch === "-" || ch === "'") return ch === " " ? "  " : ch;
-          const show =
-            (level === 1 && letterIndex < revealedCount) ||
-            (level === 2 && letterIndex === 0);
-          letterIndex++;
-          return show ? ch : "_";
-        })
-        .join(" ");
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          lang,
+          currentLevel,
+          foundByLevel,
+          revealedLetters
+        }));
+      } catch (e) {}
     }
 
-    function revealNextLetter() {
-      if (!selectedCountryId || currentLevel !== 1) return;
-      const name = COUNTRIES_DB[selectedCountryId][currentLang];
-      const totalLetters = Array.from(name).filter(c => c !== " " && c !== "-" && c !== "'").length;
-      const current = revealedLettersCount[selectedCountryId] || 1;
-      if (current < totalLetters) {
-        revealedLettersCount[selectedCountryId] = current + 1;
-        saveState();
-        updatePanelHint();
-      }
-    }
-
-    function setLanguage(lang) {
-      currentLang = lang;
-      document.getElementById("lang-fr").className =
-        lang === "fr"
-          ? "px-2 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white"
-          : "px-2 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white";
-      document.getElementById("lang-en").className =
-        lang === "en"
-          ? "px-2 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white"
-          : "px-2 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white";
-
-      applyTranslations();
-      if (selectedCountryId) updatePanelHint();
-      if (!document.getElementById("list-modal").classList.contains("hidden")) {
-        renderCountryList();
-      }
-      saveState();
-    }
-
-    function applyTranslations() {
-      const t = I18N[currentLang];
-      document.getElementById("ui-subtitle").textContent = t.subtitle;
-      document.getElementById("ui-list-btn").textContent = t.listBtn;
-      document.getElementById("ui-rules-btn").textContent = t.rulesBtn;
-      document.getElementById("ui-reset-btn").textContent = t.resetBtn;
-      document.getElementById("ui-found-label").textContent = t.foundLabel;
-      document.getElementById("ui-remaining-label").textContent = t.remainingLabel;
-      document.getElementById("ui-loading").textContent = t.loading;
-      document.getElementById("ui-selected-label").textContent = t.selectedLabel;
-      document.getElementById("ui-hint-label").textContent = t.hintLabel;
-      document.getElementById("btn-reveal-letter").textContent = t.revealBtn;
-      document.getElementById("country-input").placeholder = t.inputPlaceholder;
-      document.getElementById("ui-verify-btn").textContent = t.verifyBtn;
-      document.getElementById("ui-list-title").textContent = t.listTitle;
-      document.getElementById("ui-list-sub").textContent = t.listSub;
-      document.getElementById("list-search").placeholder = t.searchPlaceholder;
-      document.getElementById("ui-reset-modal-title").textContent = t.resetModalTitle;
-      document.getElementById("ui-reset-modal-desc").textContent = t.resetModalDesc;
-      document.getElementById("ui-reset-current-btn").textContent = t.resetCurrentBtn;
-      document.getElementById("ui-reset-all-btn").textContent = t.resetAllBtn;
-      document.getElementById("ui-reset-cancel-btn").textContent = t.resetCancelBtn;
-      document.getElementById("ui-rules-title").textContent = t.rulesTitle;
-      document.getElementById("ui-rules-close-btn").textContent = t.rulesCloseBtn;
-      document.getElementById("rules-content").innerHTML = t.rulesHtml;
-
-      document.querySelectorAll(".lvl-label").forEach(el => {
-        el.textContent = `${t.lvlLabel} ${el.dataset.lvl}`;
-      });
-      document.querySelectorAll(".lvl-desc").forEach(el => {
-        el.textContent = t.lvlDescs[el.dataset.lvl];
-      });
-    }
-
-    function setLevel(lvl) {
-      currentLevel = lvl;
-      document.querySelectorAll(".lvl-btn").forEach((btn, i) => {
-        if (i + 1 === lvl) {
-          btn.className = "lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap bg-blue-600 text-white shadow";
-        } else {
-          btn.className = "lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap text-slate-300 hover:text-white";
-        }
-      });
-
-      refreshMapFoundState();
-      updateCounters();
-      if (selectedCountryId) {
-        if (getFoundSet().has(selectedCountryId)) {
-          closePanel();
-        } else {
-          updatePanelHint();
-        }
-      }
-      saveState();
-    }
-
-    function refreshMapFoundState() {
-      const foundSet = getFoundSet();
-      d3.selectAll(".country, .country-marker, .water-marker").classed("found", function() {
-        const id = this.id.replace("country-", "").replace("marker-", "");
-        return foundSet.has(id);
-      });
-    }
-
-    function updatePanelHint() {
-      const name = COUNTRIES_DB[selectedCountryId][currentLang];
-      const hintBox = document.getElementById("hint-box");
-      const hintText = document.getElementById("hint-text");
-      const revealBtn = document.getElementById("btn-reveal-letter");
-
-      if (currentLevel === 4) {
-        hintBox.classList.add("hidden");
-      } else {
-        hintBox.classList.remove("hidden");
-        hintText.textContent = generateHint(name, currentLevel, selectedCountryId);
-        if (currentLevel === 1) {
-          revealBtn.classList.remove("hidden");
-        } else {
-          revealBtn.classList.add("hidden");
-        }
-      }
-    }
-
-    function selectCountry(id) {
-      if (!COUNTRIES_DB[id]) return;
-      const foundSet = getFoundSet();
-      if (foundSet.has(id)) {
-        showToast(`${COUNTRIES_DB[id][currentLang]} ${I18N[currentLang].alreadyFound}`);
-        return;
-      }
-
-      selectedCountryId = id;
-      d3.selectAll(".country, .country-marker, .water-marker").classed("selected", false);
-      d3.select(`#country-${id}`).classed("selected", true);
-      d3.select(`#marker-${id}`).classed("selected", true);
-
-      const panel = document.getElementById("answer-panel");
-      panel.classList.remove("hidden");
-      updatePanelHint();
-
-      const input = document.getElementById("country-input");
-      input.value = "";
-      document.getElementById("feedback-msg").textContent = "";
-      setTimeout(() => input.focus(), 50);
-    }
-
-    function closePanel() {
-      document.getElementById("answer-panel").classList.add("hidden");
-      d3.selectAll(".country, .country-marker, .water-marker").classed("selected", false);
-      selectedCountryId = null;
-    }
-
-    function checkAnswer(e) {
-      e.preventDefault();
-      if (!selectedCountryId) return;
-
-      const input = document.getElementById("country-input");
-      const feedback = document.getElementById("feedback-msg");
-      const panel = document.getElementById("answer-panel");
-      const userGuess = normalizeText(input.value);
-
-      if (!userGuess) return;
-
-      const entry = COUNTRIES_DB[selectedCountryId];
-      const validAnswers = [
-        normalizeText(entry.fr),
-        normalizeText(entry.en),
-        ...(ALIASES[selectedCountryId] || [])
-      ];
-
-      if (validAnswers.includes(userGuess)) {
-        if (!foundByLevel[currentLevel].includes(selectedCountryId)) {
-          foundByLevel[currentLevel].push(selectedCountryId);
-        }
-        d3.select(`#country-${selectedCountryId}`)
-          .classed("selected", false)
-          .classed("found", true);
-        d3.select(`#marker-${selectedCountryId}`)
-          .classed("selected", false)
-          .classed("found", true);
-
-        updateCounters();
-        saveState();
-        showToast(`${I18N[currentLang].bravo} ${entry[currentLang]}`);
-        closePanel();
-
-        const validIds = new Set(Object.keys(countryCoords));
-        const foundCount = Array.from(getFoundSet()).filter(id => validIds.has(id)).length;
-        if (totalCountries > 0 && foundCount === totalCountries) {
-          triggerVictoryAnimation(currentLevel);
-        }
-      } else {
-        feedback.textContent = I18N[currentLang].wrongMsg;
-        feedback.className = "mt-2 text-xs font-medium text-rose-400";
-        panel.classList.remove("animate-shake");
-        void panel.offsetWidth;
-        panel.classList.add("animate-shake");
-        input.select();
-      }
-    }
-
-    function updateCounters() {
-      const validIds = new Set(Object.keys(countryCoords));
-      const found = Array.from(getFoundSet()).filter(id => validIds.has(id)).length;
-      const remaining = Math.max(0, totalCountries - found);
-      document.getElementById("found-count").textContent = found;
-      document.getElementById("remaining-count").textContent = remaining;
-    }
-
-    let celebrationAnimId = null;
-    function triggerVictoryAnimation(level) {
-      const configs = {
-        1: {
-          icon: "🧭",
-          frTitle: "Niveau 1 terminé !",
-          enTitle: "Level 1 Complete!",
-          frDesc: "Bravo Explorateur ! Vous avez trouvé tous les territoires avec l'aide des lettres.",
-          enDesc: "Well done Explorer! You found every territory with letter hints.",
-          colors: ["#3b82f6", "#10b981", "#60a5fa", "#34d399"]
-        },
-        2: {
-          icon: "🗺️",
-          frTitle: "Niveau 2 terminé !",
-          enTitle: "Level 2 Complete!",
-          frDesc: "Superbe Navigateur ! Vous maîtrisez la carte avec la première lettre.",
-          enDesc: "Great Navigator! You mastered the map with only the first letter.",
-          colors: ["#f59e0b", "#fbbf24", "#38bdf8", "#ffffff"]
-        },
-        3: {
-          icon: "🏆",
-          frTitle: "Niveau 3 terminé !",
-          enTitle: "Level 3 Complete!",
-          frDesc: "Impressionnant Cartographe ! Tous les pays trouvés uniquement avec les tirets.",
-          enDesc: "Impressive Cartographer! Every country found using only dashes.",
-          colors: ["#a855f7", "#06b6d4", "#ec4899", "#f472b6"]
-        },
-        4: {
-          icon: "👑",
-          frTitle: "Maître du Monde !",
-          enTitle: "World Master!",
-          frDesc: "Exploit légendaire ! Vous avez complété le Niveau 4 sans aucun indice !",
-          enDesc: "Legendary feat! You completed Level 4 with zero hints!",
-          colors: ["#eab308", "#fde047", "#ef4444", "#3b82f6", "#10b981", "#a855f7"]
-        }
-      };
-
-      const cfg = configs[level] || configs[1];
-      document.getElementById("victory-icon").textContent = cfg.icon;
-      document.getElementById("victory-title").textContent = currentLang === "fr" ? cfg.frTitle : cfg.enTitle;
-      document.getElementById("victory-desc").textContent = currentLang === "fr" ? cfg.frDesc : cfg.enDesc;
-      document.getElementById("victory-modal").classList.remove("hidden");
-
-      const canvas = document.getElementById("celebration-canvas");
-      canvas.classList.remove("hidden");
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      const ctx = canvas.getContext("2d");
-
-      const particleCount = level === 4 ? 180 : 100 + level * 20;
-      const particles = Array.from({ length: particleCount }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * -canvas.height,
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 6,
-        vx: (Math.random() - 0.5) * (2 + level),
-        vy: 2 + Math.random() * (3 + level * 0.5),
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.2,
-        color: cfg.colors[Math.floor(Math.random() * cfg.colors.length)]
-      }));
-
-      function animateConfetti() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        particles.forEach(p => {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.rot += p.vRot;
-          if (p.y > canvas.height + 20) {
-            p.y = -20;
-            p.x = Math.random() * canvas.width;
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.lang === "fr" || data.lang === "en") lang = data.lang;
+        if (data.currentLevel >= 1 && data.currentLevel <= 5) currentLevel = data.currentLevel;
+        if (data.foundByLevel) {
+          for (let l = 1; l <= 5; l++) {
+            if (Array.isArray(data.foundByLevel[l])) foundByLevel[l] = data.foundByLevel[l];
           }
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          ctx.restore();
-        });
-        celebrationAnimId = requestAnimationFrame(animateConfetti);
-      }
-
-      if (celebrationAnimId) cancelAnimationFrame(celebrationAnimId);
-      animateConfetti();
+        }
+        if (data.revealedLetters) revealedLetters = data.revealedLetters;
+      } catch (e) {}
     }
 
-    function closeVictoryModal() {
-      document.getElementById("victory-modal").classList.add("hidden");
-      document.getElementById("celebration-canvas").classList.add("hidden");
-      if (celebrationAnimId) {
-        cancelAnimationFrame(celebrationAnimId);
-        celebrationAnimId = null;
-      }
-    }
-
-    function renderCountryList() {
-      const container = document.getElementById("country-list-container");
-      const query = normalizeText(document.getElementById("list-search").value || "");
-      const foundSet = getFoundSet();
-
-      const items = Object.entries(COUNTRIES_DB)
-        .map(([id, names]) => ({ id, name: names[currentLang] }))
-        .filter(item => !query || normalizeText(item.name).includes(query))
-        .sort((a, b) => a.name.localeCompare(b.name, currentLang));
-
-      container.innerHTML = items
-        .map(item => {
-          const isFound = foundSet.has(item.id);
-          return `<div class="px-3 py-2 rounded-xl flex items-center justify-between gap-2 ${
-            isFound ? "bg-emerald-950/50 text-emerald-300 border border-emerald-800/50" : "bg-slate-800/50 text-slate-200"
-          }">
-            <span class="truncate">${item.name}</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="showRegionHint('${item.id}', event)" class="px-1.5 py-0.5 rounded-lg bg-slate-700/70 hover:bg-blue-600/60 text-xs transition-colors" title="Indice secteur">📍</button>
-              ${isFound ? '<span class="text-xs font-semibold text-emerald-400">✓</span>' : ""}
-            </div>
-          </div>`;
-        })
-        .join("");
-    }
-
-    // Règles du jeu
-    function toggleRulesModal() {
-      document.getElementById("rules-modal").classList.toggle("hidden");
-    }
-
-    // Liste des pays
-    function toggleListModal() {
-      const modal = document.getElementById("list-modal");
-      modal.classList.toggle("hidden");
-      if (!modal.classList.contains("hidden")) {
-        renderCountryList();
-      }
-    }
-
-    // Indice de secteur géographique approximatif
-    function showRegionHint(id, event) {
-      if (event) event.stopPropagation();
-      const coords = countryCoords[id];
-      if (!coords) return;
-      const [lon, lat] = coords;
-      let regionFr = "Monde";
-      let regionEn = "World";
-
-      if (lat < -60) {
-        regionFr = "Antarctique"; regionEn = "Antarctica";
-      } else if (lon < -30) {
-        if (lat > 23) { regionFr = "Amérique du Nord"; regionEn = "North America"; }
-        else if (lat > 10 && lon > -90 && lon < -58) { regionFr = "Caraïbes / Amérique centrale"; regionEn = "Caribbean / Central America"; }
-        else if (lat > 7) { regionFr = "Amérique centrale"; regionEn = "Central America"; }
-        else { regionFr = "Amérique du Sud"; regionEn = "South America"; }
-      } else if (lon >= -30 && lon <= 60) {
-        if (lat > 35 && lon < 45) { regionFr = "Europe"; regionEn = "Europe"; }
-        else if (lat > 12 && lon >= 32) { regionFr = "Moyen-Orient / Asie occidentale"; regionEn = "Middle East / Western Asia"; }
-        else { regionFr = "Afrique"; regionEn = "Africa"; }
-      } else {
-        if (lat < -5 || (lon > 130 && lat < 20)) { regionFr = "Océanie / Pacifique"; regionEn = "Oceania / Pacific"; }
-        else { regionFr = "Asie"; regionEn = "Asia"; }
-      }
-
-      const name = COUNTRIES_DB[id] ? COUNTRIES_DB[id][currentLang] : "";
-      const label = currentLang === "fr" ? `${name} : ${regionFr}` : `${name}: ${regionEn}`;
-      showToast(label);
-    }
-
-    let toastTimeout = null;
     function showToast(msg) {
       const toast = document.getElementById("toast");
-      document.getElementById("toast-text").textContent = msg;
-      toast.classList.remove("opacity-0", "translate-y-2");
-      toast.classList.add("opacity-100", "translate-y-0");
-      if (toastTimeout) clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        toast.classList.add("opacity-0", "translate-y-2");
-        toast.classList.remove("opacity-100", "translate-y-0");
-      }, 2800);
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
     }
 
-    // Modale de réinitialisation / Reboot
-    function openResetModal() {
-      document.getElementById("reset-modal").classList.remove("hidden");
-    }
-
-    function closeResetModal() {
-      document.getElementById("reset-modal").classList.add("hidden");
-    }
-
-    function confirmReset(scope) {
-      if (scope === "current") {
-        foundByLevel[currentLevel] = [];
-        if (currentLevel === 1) {
-          revealedLettersCount = {};
-        }
-        showToast(I18N[currentLang].resetCurrentDone);
-      } else {
-        foundByLevel = { 1: [], 2: [], 3: [], 4: [] };
-        revealedLettersCount = {};
-        showToast(I18N[currentLang].resetAllDone);
-      }
-
-      closePanel();
-      refreshMapFoundState();
-      updateCounters();
-      saveState();
-      closeResetModal();
-    }
-
-    // Zoom
-    function zoomIn() {
-      svg.transition().duration(300).call(zoom.scaleBy, 1.5);
-    }
-
-    function zoomOut() {
-      svg.transition().duration(300).call(zoom.scaleBy, 0.67);
-    }
-
-    function resetZoom() {
-      svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
-    }
-
-    // Résolution d'ID TopoJSON (y compris Kosovo, Falkland, TAAF)
-    function resolveCountryId(d) {
-      if (d.id && COUNTRIES_DB[String(d.id).padStart(3, "0")]) {
-        return String(d.id).padStart(3, "0");
-      }
-      const propName = (d.properties && d.properties.name ? d.properties.name : "").toLowerCase();
-      if (propName === "kosovo") return "383";
-      if (propName.includes("falkland")) return "238";
-      if (propName.includes("french southern")) return "260";
-      return null;
-    }
-
+    // =========================================================================
+    // 4. INITIALISATION DE LA CARTE
+    // =========================================================================
     async function initMap() {
       loadState();
-      setLanguage(currentLang);
-      setLevel(currentLevel);
+      applyTranslations();
 
       const container = document.getElementById("map-container");
-      const width = container.clientWidth;
-      const height = container.clientHeight;
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
 
       svg = d3.select("#map-container")
         .append("svg")
@@ -1326,8 +538,8 @@
 
       g = svg.append("g");
 
-      const projection = d3.geoNaturalEarth1()
-        .scale(Math.min(width / 5.5, height / 2.8))
+      projection = d3.geoNaturalEarth1()
+        .scale(width / 5.5)
         .translate([width / 2, height / 2]);
 
       path = d3.geoPath().projection(projection);
@@ -1342,87 +554,437 @@
 
       try {
         const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json");
-        const features = topojson.feature(world, world.objects.countries).features
-          .map(d => {
-            d.resolvedId = resolveCountryId(d);
-            return d;
-          })
-          .filter(d => d.resolvedId && COUNTRIES_DB[d.resolvedId]);
+        const countries = topojson.feature(world, world.objects.countries).features;
 
-        features.forEach(d => {
-          if (!countryCoords[d.resolvedId]) {
-            countryCoords[d.resolvedId] = d3.geoCentroid(d);
+        // Enregistrement des pays TopoJSON
+        countries.forEach((d) => {
+          let id = String(d.id || d.properties?.name || "");
+          if (d.properties?.name === "Kosovo") id = "383";
+          if (!id) return;
+
+          d._cleanId = id;
+          const override = SPECIAL_OVERRIDES[id];
+          const rawName = d.properties?.name || id;
+
+          let fr = override ? override.fr : rawName;
+          let en = override ? override.en : rawName;
+
+          // Traduction automatique via Intl si code numérique ISO disponible
+          if (!override && /^\d+$/.test(id)) {
+            try {
+              const isoFr = frNames.of(id);
+              const isoEn = enNames.of(id);
+              if (isoFr && isoFr !== id) fr = isoFr;
+              if (isoEn && isoEn !== id) en = isoEn;
+            } catch (e) {}
           }
+
+          const centroid = d3.geoCentroid(d);
+          const regionLabel = getApproxRegion(centroid, lang);
+
+          countriesMap[id] = {
+            id,
+            fr,
+            en,
+            aliases: override ? override.aliases : [rawName],
+            regionFr: getApproxRegion(centroid, "fr"),
+            regionEn: getApproxRegion(centroid, "en"),
+            iso2: override ? override.iso2 : null,
+            isSea: false
+          };
         });
 
+        // Dessin des polygones
         g.selectAll("path")
-          .data(features)
+          .data(countries)
           .enter()
           .append("path")
           .attr("d", path)
-          .attr("id", d => `country-${d.resolvedId}`)
-          .attr("class", "country")
+          .attr("class", "country-path")
+          .attr("data-id", (d) => d._cleanId)
           .on("click", (event, d) => {
             event.stopPropagation();
-            selectCountry(d.resolvedId);
+            selectTerritory(d._cleanId);
           });
 
-        // Ajout des marqueurs cliquables pour les micro-états et îles absents ou minuscules
-        const markerIds = Object.keys(FALLBACK_COORDS);
-        markerIds.forEach(id => {
-          countryCoords[id] = FALLBACK_COORDS[id];
+        // Ajout des marqueurs spéciaux (micro-états, DOM-TOM, UK, mers)
+        EXTRA_MARKERS.forEach((m) => {
+          countriesMap[m.id] = m;
         });
 
-        g.selectAll("circle.country-marker")
-          .data(markerIds)
+        g.selectAll("circle.extra-marker")
+          .data(EXTRA_MARKERS)
           .enter()
           .append("circle")
-          .attr("id", id => `marker-${id}`)
-          .attr("class", "country-marker")
-          .attr("cx", id => projection(FALLBACK_COORDS[id])[0])
-          .attr("cy", id => projection(FALLBACK_COORDS[id])[1])
-          .attr("r", 1.8)
-          .on("click", (event, id) => {
+          .attr("cx", (d) => projection(d.coords)[0])
+          .attr("cy", (d) => projection(d.coords)[1])
+          .attr("r", (d) => (d.isSea ? 2.6 : 1.8))
+          .attr("class", (d) => (d.isSea ? "sea-marker extra-marker" : "micro-marker extra-marker"))
+          .attr("data-id", (d) => d.id)
+          .on("click", (event, d) => {
             event.stopPropagation();
-            selectCountry(id);
+            selectTerritory(d.id);
           });
 
-        // Ajout des marqueurs cliquables pour les océans et mers
-        const waterIds = Object.keys(WATER_COORDS);
-        waterIds.forEach(id => {
-          countryCoords[id] = WATER_COORDS[id];
-        });
+        activeCountryIds = Object.keys(countriesMap);
 
-        g.selectAll("circle.water-marker")
-          .data(waterIds)
-          .enter()
-          .append("circle")
-          .attr("id", id => `marker-${id}`)
-          .attr("class", "water-marker")
-          .attr("cx", id => projection(WATER_COORDS[id])[0])
-          .attr("cy", id => projection(WATER_COORDS[id])[1])
-          .attr("r", 3.2)
-          .on("click", (event, id) => {
-            event.stopPropagation();
-            selectCountry(id);
-          });
+        // Nettoyage des IDs trouvés qui n'existeraient plus
+        for (let l = 1; l <= 5; l++) {
+          foundByLevel[l] = foundByLevel[l].filter((id) => countriesMap[id]);
+        }
 
-        totalCountries = Object.keys(countryCoords).length;
-        document.getElementById("total-count").textContent = totalCountries;
-
-        refreshMapFoundState();
-        updateCounters();
         document.getElementById("loading-overlay").classList.add("hidden");
+        setLevel(currentLevel, false);
+        renderCountryList();
       } catch (err) {
-        console.error("Erreur lors du chargement de la carte :", err);
-        document.getElementById("loading-overlay").innerHTML = `
-          <p class="text-rose-400 font-semibold mb-2">Impossible de charger la carte.</p>
-          <button onclick="location.reload()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm">Réessayer</button>
-        `;
+        console.error(err);
+        document.getElementById("ui-loading").textContent = "Erreur de chargement de la carte.";
       }
     }
 
-    window.addEventListener("load", initMap);
+    function getApproxRegion(coords, l) {
+      const [lon, lat] = coords || [0, 0];
+      if (lat < -60) return l === "fr" ? "Antarctique" : "Antarctica";
+      if (lon >= -170 && lon <= -30) {
+        if (lat > 15) return l === "fr" ? "Amérique du Nord / Centrale" : "North / Central America";
+        return l === "fr" ? "Amérique du Sud" : "South America";
+      }
+      if (lon > -30 && lon <= 60) {
+        if (lat > 35) return l === "fr" ? "Europe" : "Europe";
+        if (lat > 12 && lon > 30) return l === "fr" ? "Moyen-Orient" : "Middle East";
+        return l === "fr" ? "Afrique" : "Africa";
+      }
+      if (lon > 60 && lon <= 180) {
+        if (lat < -10) return l === "fr" ? "Océanie / Pacifique" : "Oceania / Pacific";
+        return l === "fr" ? "Asie" : "Asia";
+      }
+      return l === "fr" ? "Océanie / Pacifique" : "Oceania / Pacific";
+    }
+
+    // =========================================================================
+    // 5. LOGIQUE DU JEU & NIVEAUX
+    // =========================================================================
+    function setLevel(lvl, save = true) {
+      currentLevel = lvl;
+      document.querySelectorAll(".lvl-btn").forEach((btn) => {
+        btn.classList.remove("bg-blue-600", "text-white", "shadow");
+        btn.classList.add("text-slate-300");
+      });
+      const activeBtn = document.getElementById(`btn-lvl-${lvl}`);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-blue-600", "text-white", "shadow");
+        activeBtn.classList.remove("text-slate-300");
+      }
+
+      updateMapStyles();
+      updateCounters();
+      renderCountryList();
+      if (selectedId) updateHint();
+      if (save) saveState();
+    }
+
+    function updateMapStyles() {
+      const foundSet = new Set(foundByLevel[currentLevel]);
+      d3.selectAll(".country-path")
+        .classed("found", (d) => foundSet.has(d._cleanId))
+        .classed("selected", (d) => d._cleanId === selectedId);
+
+      d3.selectAll(".extra-marker")
+        .classed("found", (d) => foundSet.has(d.id))
+        .classed("selected", (d) => d.id === selectedId);
+    }
+
+    function updateCounters() {
+      const total = activeCountryIds.length;
+      const found = foundByLevel[currentLevel].length;
+      const remaining = Math.max(0, total - found);
+
+      document.getElementById("found-count").textContent = found;
+      document.getElementById("total-count").textContent = total;
+      document.getElementById("remaining-count").textContent = remaining;
+
+      const mFound = document.getElementById("mobile-found-count");
+      const mTotal = document.getElementById("mobile-total-count");
+      if (mFound) mFound.textContent = found;
+      if (mTotal) mTotal.textContent = total;
+    }
+
+    function selectTerritory(id) {
+      selectedId = id;
+      updateMapStyles();
+
+      const panel = document.getElementById("answer-panel");
+      panel.classList.remove("hidden");
+
+      const input = document.getElementById("answer-input");
+      const feedback = document.getElementById("feedback-msg");
+      feedback.textContent = "";
+
+      if (foundByLevel[currentLevel].includes(id)) {
+        const item = countriesMap[id];
+        input.value = lang === "fr" ? item.fr : item.en;
+        feedback.textContent = I18N[lang].alreadyFound;
+        feedback.className = "text-xs mt-2 min-h-[16px] font-medium text-emerald-400";
+      } else {
+        input.value = "";
+        input.focus();
+      }
+
+      updateHint();
+    }
+
+    function closeAnswerPanel() {
+      selectedId = null;
+      document.getElementById("answer-panel").classList.add("hidden");
+      updateMapStyles();
+    }
+
+    function updateHint() {
+      if (!selectedId || !countriesMap[selectedId]) return;
+      const item = countriesMap[selectedId];
+      const targetName = lang === "fr" ? item.fr : item.en;
+
+      const hintText = document.getElementById("hint-text");
+      const hintFlag = document.getElementById("hint-flag");
+      const btnReveal = document.getElementById("btn-reveal-letter");
+
+      hintFlag.classList.add("hidden");
+      hintText.classList.remove("hidden");
+      btnReveal.classList.add("hidden");
+
+      if (currentLevel === 5) {
+        if (item.isSea) {
+          hintText.textContent = "🌊 " + (lang === "fr" ? "Mer / Océan" : "Sea / Ocean");
+        } else if (item.iso2) {
+          hintText.classList.add("hidden");
+          hintFlag.src = `https://flagcdn.com/w160/${item.iso2.toLowerCase()}.png`;
+          hintFlag.classList.remove("hidden");
+        } else {
+          hintText.textContent = "🏳️ " + (lang === "fr" ? "Drapeau indisponible" : "Flag unavailable");
+        }
+        return;
+      }
+
+      if (currentLevel === 4) {
+        hintText.textContent = I18N[lang].noHintNeeded;
+        return;
+      }
+
+      let revealedCount = 0;
+      if (currentLevel === 1) {
+        revealedCount = revealedLetters[selectedId] || 0;
+        btnReveal.classList.remove("hidden");
+      } else if (currentLevel === 2) {
+        revealedCount = 1;
+      }
+
+      let letterIndex = 0;
+      const masked = targetName
+        .split("")
+        .map((ch) => {
+          if (ch === " " || ch === "-") return "   ";
+          const show = letterIndex < revealedCount;
+          letterIndex++;
+          return show ? ch : "_";
+        })
+        .join(" ");
+
+      hintText.textContent = masked;
+    }
+
+    function revealNextLetter() {
+      if (!selectedId || currentLevel !== 1) return;
+      const item = countriesMap[selectedId];
+      const targetName = lang === "fr" ? item.fr : item.en;
+      const totalLetters = targetName.replace(/[\s\-]/g, "").length;
+      const current = revealedLetters[selectedId] || 0;
+      if (current < totalLetters) {
+        revealedLetters[selectedId] = current + 1;
+        saveState();
+        updateHint();
+      }
+    }
+
+    function submitAnswer(e) {
+      e.preventDefault();
+      if (!selectedId || !countriesMap[selectedId]) return;
+
+      const input = document.getElementById("answer-input");
+      const feedback = document.getElementById("feedback-msg");
+      const guess = normalizeText(input.value);
+      if (!guess) return;
+
+      const item = countriesMap[selectedId];
+      const validNames = [item.fr, item.en, ...(item.aliases || [])].map(normalizeText);
+
+      if (validNames.includes(guess)) {
+        if (!foundByLevel[currentLevel].includes(selectedId)) {
+          foundByLevel[currentLevel].push(selectedId);
+          saveState();
+        }
+        feedback.textContent = I18N[lang].correct;
+        feedback.className = "text-xs mt-2 min-h-[16px] font-medium text-emerald-400";
+        updateMapStyles();
+        updateCounters();
+        renderCountryList();
+
+        if (foundByLevel[currentLevel].length === activeCountryIds.length) {
+          showVictoryModal();
+        }
+      } else {
+        feedback.textContent = I18N[lang].wrong;
+        feedback.className = "text-xs mt-2 min-h-[16px] font-medium text-rose-400";
+        const panel = document.getElementById("answer-panel");
+        panel.classList.remove("animate-shake");
+        void panel.offsetWidth;
+        panel.classList.add("animate-shake");
+      }
+    }
+
+    // =========================================================================
+    // 6. LISTE, RÈGLES, RÉINITIALISATION & VICTOIRE
+    // =========================================================================
+    function toggleListModal() {
+      const modal = document.getElementById("list-modal");
+      modal.classList.toggle("hidden");
+      if (!modal.classList.contains("hidden")) renderCountryList();
+    }
+
+    function renderCountryList() {
+      const container = document.getElementById("country-list-container");
+      if (!container) return;
+      const query = normalizeText(document.getElementById("list-search")?.value || "");
+      const foundSet = new Set(foundByLevel[currentLevel]);
+
+      const items = activeCountryIds
+        .map((id) => countriesMap[id])
+        .filter((item) => {
+          const name = lang === "fr" ? item.fr : item.en;
+          return !query || normalizeText(name).includes(query);
+        })
+        .sort((a, b) => (lang === "fr" ? a.fr : a.en).localeCompare(lang === "fr" ? b.fr : b.en));
+
+      container.innerHTML = items
+        .map((item) => {
+          const isFound = foundSet.has(item.id);
+          const name = lang === "fr" ? item.fr : item.en;
+          return `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl text-xs ${
+              isFound ? "bg-emerald-950/50 border border-emerald-800/50 text-emerald-300" : "bg-slate-800/60 text-slate-200"
+            }">
+              <span class="truncate pr-2 font-medium">${isFound ? "✅ " : ""}${name}</span>
+              <button onclick="showRegionHint('${item.id}')" title="Secteur" class="px-2 py-1 rounded-lg bg-slate-700/70 hover:bg-slate-600 text-xs shrink-0">📍</button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function showRegionHint(id) {
+      const item = countriesMap[id];
+      if (!item) return;
+      const region = lang === "fr" ? item.regionFr : item.regionEn;
+      showToast(I18N[lang].regionHintPrefix + region);
+    }
+
+    function toggleRulesModal() {
+      document.getElementById("rules-modal").classList.toggle("hidden");
+    }
+
+    function openResetModal() {
+      document.getElementById("reset-modal").classList.remove("hidden");
+    }
+
+    function closeResetModal() {
+      document.getElementById("reset-modal").classList.add("hidden");
+    }
+
+    function confirmReset(mode) {
+      if (mode === "current") {
+        foundByLevel[currentLevel] = [];
+        if (currentLevel === 1) revealedLetters = {};
+        showToast(I18N[lang].resetDoneCurrent);
+      } else {
+        foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+        revealedLetters = {};
+        showToast(I18N[lang].resetDoneAll);
+      }
+      saveState();
+      updateMapStyles();
+      updateCounters();
+      renderCountryList();
+      closeAnswerPanel();
+      closeResetModal();
+    }
+
+    function showVictoryModal() {
+      const v = I18N[lang].victory[currentLevel];
+      document.getElementById("victory-icon").textContent = v.icon;
+      document.getElementById("victory-title").textContent = v.title;
+      document.getElementById("victory-desc").textContent = v.desc;
+      document.getElementById("victory-modal").classList.remove("hidden");
+    }
+
+    function closeVictoryModal() {
+      document.getElementById("victory-modal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 7. ZOOM & LANGUE
+    // =========================================================================
+    function zoomIn() {
+      svg.transition().duration(250).call(zoom.scaleBy, 1.6);
+    }
+    function zoomOut() {
+      svg.transition().duration(250).call(zoom.scaleBy, 0.65);
+    }
+    function resetZoom() {
+      svg.transition().duration(350).call(zoom.transform, d3.zoomIdentity);
+    }
+
+    function toggleLanguage() {
+      lang = lang === "fr" ? "en" : "fr";
+      saveState();
+      applyTranslations();
+      renderCountryList();
+      if (selectedId) updateHint();
+    }
+
+    function applyTranslations() {
+      const t = I18N[lang];
+      document.querySelectorAll(".lang-badge").forEach((el) => (el.textContent = lang.toUpperCase()));
+      document.getElementById("ui-subtitle").textContent = t.subtitle;
+      document.getElementById("ui-found-label").textContent = t.found;
+      document.getElementById("ui-remaining-label").textContent = t.remaining;
+      document.getElementById("ui-btn-list").textContent = t.listBtn;
+      document.getElementById("ui-btn-rules").textContent = t.rulesBtn;
+      document.getElementById("ui-btn-reset").textContent = t.resetBtn;
+      document.getElementById("ui-loading").textContent = t.loading;
+      document.getElementById("ui-selected-label").textContent = t.selected;
+      document.getElementById("answer-input").placeholder = t.placeholder;
+      document.getElementById("ui-btn-check").textContent = t.checkBtn;
+      document.getElementById("btn-reveal-letter").textContent = t.revealBtn;
+      document.getElementById("ui-list-title").textContent = t.listTitle;
+      document.getElementById("list-search").placeholder = t.listSearch;
+      document.getElementById("ui-rules-title").textContent = t.rulesTitle;
+      document.getElementById("ui-rules-body").innerHTML = t.rulesBody;
+      document.getElementById("ui-rules-close").textContent = t.rulesClose;
+      document.getElementById("ui-reset-title").textContent = t.resetTitle;
+      document.getElementById("ui-reset-desc").textContent = t.resetDesc;
+      document.getElementById("ui-reset-current").textContent = t.resetCurrent;
+      document.getElementById("ui-reset-all").textContent = t.resetAll;
+      document.getElementById("ui-reset-cancel").textContent = t.resetCancel;
+      document.getElementById("ui-victory-close").textContent = t.victoryClose;
+
+      document.querySelectorAll(".lvl-label").forEach((el) => {
+        el.textContent = t.levels[el.dataset.lvl].label;
+      });
+      document.querySelectorAll(".lvl-desc").forEach((el) => {
+        el.textContent = t.levels[el.dataset.lvl].desc;
+      });
+    }
+
+    window.onload = initMap;
   </script>
 </body>
 </html>
