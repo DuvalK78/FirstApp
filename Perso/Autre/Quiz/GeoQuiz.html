@@ -28,6 +28,7 @@
       height: 100%;
       cursor: grab;
       background: radial-gradient(circle at center, #13203b 0%, #090e1a 100%);
+      touch-action: none;
     }
 
     #map-container:active {
@@ -84,6 +85,33 @@
 
     .country-marker.found {
       fill: #10b981;
+      stroke: #6ee7b7;
+    }
+
+    .water-marker {
+      fill: #0ea5e9;
+      fill-opacity: 0.35;
+      stroke: #38bdf8;
+      stroke-width: 0.6px;
+      cursor: pointer;
+      transition: fill 0.2s ease, stroke 0.2s ease, fill-opacity 0.2s ease;
+    }
+
+    .water-marker:hover {
+      fill: #0284c7;
+      fill-opacity: 0.7;
+      stroke: #bae6fd;
+    }
+
+    .water-marker.selected {
+      fill: #f59e0b;
+      fill-opacity: 0.85;
+      stroke: #fde68a;
+    }
+
+    .water-marker.found {
+      fill: #10b981;
+      fill-opacity: 0.8;
       stroke: #6ee7b7;
     }
 
@@ -204,7 +232,7 @@
     </div>
 
     <!-- Panneau de saisie (flottant en bas à gauche) -->
-    <div id="answer-panel" class="hidden absolute bottom-5 left-5 z-20 w-[calc(100%-2.5rem)] max-w-sm bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-2xl">
+    <div id="answer-panel" class="hidden absolute bottom-4 left-3 right-16 sm:right-auto sm:bottom-5 sm:left-5 z-20 sm:w-full max-w-sm bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-3.5 sm:p-4 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
         <span id="ui-selected-label" class="text-xs font-semibold uppercase tracking-wider text-amber-400">Territoire sélectionné</span>
         <button onclick="closePanel()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors">
@@ -234,7 +262,7 @@
     </div>
 
     <!-- Panneau latéral : Liste des pays -->
-    <div id="list-modal" class="hidden fixed top-20 right-3 bottom-40 w-[calc(100%-1.5rem)] sm:w-80 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+    <div id="list-modal" class="hidden fixed top-24 sm:top-20 right-3 bottom-24 sm:bottom-40 w-[calc(100%-1.5rem)] sm:w-80 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
       <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
         <div>
           <h3 id="ui-list-title" class="text-sm font-bold text-white">Liste des pays &amp; territoires</h3>
@@ -559,7 +587,22 @@
       "GB-ENG": { fr: "Angleterre", en: "England" },
       "GB-SCT": { fr: "Écosse", en: "Scotland" },
       "GB-WLS": { fr: "Pays de Galles", en: "Wales" },
-      "GB-NIR": { fr: "Irlande du Nord", en: "Northern Ireland" }
+      "GB-NIR": { fr: "Irlande du Nord", en: "Northern Ireland" },
+      "OC-ATL": { fr: "Océan Atlantique", en: "Atlantic Ocean" },
+      "OC-PAC": { fr: "Océan Pacifique", en: "Pacific Ocean" },
+      "OC-IND": { fr: "Océan Indien", en: "Indian Ocean" },
+      "OC-ARC": { fr: "Océan Arctique", en: "Arctic Ocean" },
+      "OC-SOU": { fr: "Océan Austral", en: "Southern Ocean" },
+      "SEA-MED": { fr: "Mer Méditerranée", en: "Mediterranean Sea" },
+      "SEA-CAR": { fr: "Mer des Caraïbes", en: "Caribbean Sea" },
+      "SEA-RED": { fr: "Mer Rouge", en: "Red Sea" },
+      "SEA-BLK": { fr: "Mer Noire", en: "Black Sea" },
+      "SEA-BAL": { fr: "Mer Baltique", en: "Baltic Sea" },
+      "SEA-NTH": { fr: "Mer du Nord", en: "North Sea" },
+      "SEA-CAS": { fr: "Mer Caspienne", en: "Caspian Sea" },
+      "SEA-SCS": { fr: "Mer de Chine méridionale", en: "South China Sea" },
+      "SEA-ARA": { fr: "Mer d'Arabie", en: "Arabian Sea" },
+      "SEA-MEX": { fr: "Golfe du Mexique", en: "Gulf of Mexico" }
     };
 
     // Coordonnées de secours [longitude, latitude] pour les micro-états et îles
@@ -582,6 +625,25 @@
       "GB-NIR": [-6.6, 54.6]        // Irlande du Nord
     };
 
+    // Coordonnées [longitude, latitude] pour les océans et mers
+    const WATER_COORDS = {
+      "OC-ATL": [-35, 15],
+      "OC-PAC": [-150, 0],
+      "OC-IND": [75, -20],
+      "OC-ARC": [0, 82],
+      "OC-SOU": [0, -65],
+      "SEA-MED": [18, 35],
+      "SEA-CAR": [-75, 15],
+      "SEA-RED": [38, 20],
+      "SEA-BLK": [34, 43],
+      "SEA-BAL": [20, 58],
+      "SEA-NTH": [3, 56],
+      "SEA-CAS": [51, 42],
+      "SEA-SCS": [114, 12],
+      "SEA-ARA": [65, 15],
+      "SEA-MEX": [-90, 25]
+    };
+
     // Variantes acceptées (FR & EN)
     const ALIASES = {
       "840": ["etats unis", "usa", "us", "united states of america", "america"],
@@ -601,7 +663,16 @@
       "260": ["taaf", "terres australes francaises", "terres australes et antarctiques francaises", "french southern territories"],
       "336": ["saint siege", "holy see", "vatican"],
       "254": ["guyane francaise", "french guiana"],
-      "638": ["reunion", "la reunion"]
+      "638": ["reunion", "la reunion"],
+      "OC-ATL": ["atlantique", "atlantic"],
+      "OC-PAC": ["pacifique", "pacific"],
+      "OC-IND": ["indien", "indian"],
+      "OC-ARC": ["arctique", "arctic"],
+      "OC-SOU": ["austral", "antarctique", "southern ocean", "antarctic ocean"],
+      "SEA-MED": ["mediterranee", "mediterranean"],
+      "SEA-CAR": ["caraibes", "caribbean"],
+      "SEA-CAS": ["caspienne", "caspian"],
+      "SEA-SCS": ["mer de chine", "south china sea"]
     };
 
     // Traductions de l'interface
@@ -895,7 +966,7 @@
 
     function refreshMapFoundState() {
       const foundSet = getFoundSet();
-      d3.selectAll(".country, .country-marker").classed("found", function() {
+      d3.selectAll(".country, .country-marker, .water-marker").classed("found", function() {
         const id = this.id.replace("country-", "").replace("marker-", "");
         return foundSet.has(id);
       });
@@ -929,7 +1000,7 @@
       }
 
       selectedCountryId = id;
-      d3.selectAll(".country, .country-marker").classed("selected", false);
+      d3.selectAll(".country, .country-marker, .water-marker").classed("selected", false);
       d3.select(`#country-${id}`).classed("selected", true);
       d3.select(`#marker-${id}`).classed("selected", true);
 
@@ -945,7 +1016,7 @@
 
     function closePanel() {
       document.getElementById("answer-panel").classList.add("hidden");
-      d3.selectAll(".country, .country-marker").classed("selected", false);
+      d3.selectAll(".country, .country-marker, .water-marker").classed("selected", false);
       selectedCountryId = null;
     }
 
@@ -1262,7 +1333,7 @@
       path = d3.geoPath().projection(projection);
 
       zoom = d3.zoom()
-        .scaleExtent([1, 50])
+        .scaleExtent([1, 30])
         .on("zoom", (event) => {
           g.attr("transform", event.transform);
         });
@@ -1310,7 +1381,27 @@
           .attr("class", "country-marker")
           .attr("cx", id => projection(FALLBACK_COORDS[id])[0])
           .attr("cy", id => projection(FALLBACK_COORDS[id])[1])
-          .attr("r", 1.2)
+          .attr("r", 1.8)
+          .on("click", (event, id) => {
+            event.stopPropagation();
+            selectCountry(id);
+          });
+
+        // Ajout des marqueurs cliquables pour les océans et mers
+        const waterIds = Object.keys(WATER_COORDS);
+        waterIds.forEach(id => {
+          countryCoords[id] = WATER_COORDS[id];
+        });
+
+        g.selectAll("circle.water-marker")
+          .data(waterIds)
+          .enter()
+          .append("circle")
+          .attr("id", id => `marker-${id}`)
+          .attr("class", "water-marker")
+          .attr("cx", id => projection(WATER_COORDS[id])[0])
+          .attr("cy", id => projection(WATER_COORDS[id])[1])
+          .attr("r", 3.2)
           .on("click", (event, id) => {
             event.stopPropagation();
             selectCountry(id);
