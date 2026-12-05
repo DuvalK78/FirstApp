@@ -454,7 +454,24 @@
       "826": { fr: "Royaume-Uni", en: "United Kingdom", aliases: ["uk", "royaume uni", "united kingdom", "grande bretagne"], iso2: "gb" },
       "840": { fr: "États-Unis", en: "United States", aliases: ["usa", "etats unis", "united states", "us"], iso2: "us" },
       "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" },
-      "036": { fr: "Australie", en: "Australia", aliases: ["australia", "australie"], iso2: "au" }
+      "036": { fr: "Australie", en: "Australia", aliases: ["australia", "australie"], iso2: "au" },
+      "156": { fr: "Chine", en: "China", aliases: ["chine", "china", "rpc"], iso2: "cn" },
+      "158": { fr: "Taïwan", en: "Taiwan", aliases: ["taiwan"], iso2: "tw" },
+      "408": { fr: "Corée du Nord", en: "North Korea", aliases: ["coree du nord", "north korea"], iso2: "kp" },
+      "410": { fr: "Corée du Sud", en: "South Korea", aliases: ["coree du sud", "south korea"], iso2: "kr" },
+      "643": { fr: "Russie", en: "Russia", aliases: ["russie", "russia"], iso2: "ru" },
+      "554": { fr: "Nouvelle-Zélande", en: "New Zealand", aliases: ["nouvelle zelande", "new zealand"], iso2: "nz" },
+      "578": { fr: "Norvège", en: "Norway", aliases: ["norvege", "norway"], iso2: "no" },
+      "208": { fr: "Danemark", en: "Denmark", aliases: ["danemark", "denmark"], iso2: "dk" },
+      "528": { fr: "Pays-Bas", en: "Netherlands", aliases: ["pays bas", "netherlands", "hollande"], iso2: "nl" },
+      "356": { fr: "Inde", en: "India", aliases: ["inde", "india"], iso2: "in" },
+      "792": { fr: "Turquie", en: "Turkey", aliases: ["turquie", "turkey", "turkiye"], iso2: "tr" },
+      "203": { fr: "Tchéquie", en: "Czechia", aliases: ["tchequie", "republique tcheque", "czechia", "czech republic"], iso2: "cz" },
+      "112": { fr: "Biélorussie", en: "Belarus", aliases: ["bielorussie", "belarus"], iso2: "by" },
+      "704": { fr: "Viêt Nam", en: "Vietnam", aliases: ["viet nam", "vietnam"], iso2: "vn" },
+      "180": { fr: "République démocratique du Congo", en: "Democratic Republic of the Congo", aliases: ["rdc", "congo kinshasa", "drc"], iso2: "cd" },
+      "178": { fr: "République du Congo", en: "Republic of the Congo", aliases: ["congo", "congo brazzaville"], iso2: "cg" },
+      "384": { fr: "Côte d'Ivoire", en: "Ivory Coast", aliases: ["cote d ivoire", "cote divoire", "ivory coast"], iso2: "ci" }
     };
 
     // Table de correspondance ISO 3166-1 numérique -> alpha-2 pour les drapeaux (Niveau 5)
@@ -875,11 +892,11 @@
           foundByLevel[currentLevel].push(selectedId);
           saveState();
         }
-        feedback.textContent = I18N[lang].correct;
-        feedback.className = "text-xs mt-2 min-h-[16px] font-medium text-emerald-400";
         updateMapStyles();
         updateCounters();
         renderCountryList();
+        closeAnswerPanel();
+        showToast(`${I18N[lang].correct} ${lang === "fr" ? item.fr : item.en}`);
 
         if (foundByLevel[currentLevel].length === activeCountryIds.length) {
           showVictoryModal();
