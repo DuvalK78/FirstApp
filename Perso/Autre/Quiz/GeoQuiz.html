@@ -452,7 +452,8 @@
       "250": { fr: "France", en: "France", aliases: ["france"], iso2: "fr" },
       "826": { fr: "Royaume-Uni", en: "United Kingdom", aliases: ["uk", "royaume uni", "united kingdom", "grande bretagne"], iso2: "gb" },
       "840": { fr: "États-Unis", en: "United States", aliases: ["usa", "etats unis", "united states", "us"], iso2: "us" },
-      "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" }
+      "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" },
+      "036": { fr: "Australie", en: "Australia", aliases: ["australia", "australie"], iso2: "au" }
     };
 
     // Table de correspondance ISO 3166-1 numérique -> alpha-2 pour les drapeaux (Niveau 5)
@@ -607,16 +608,18 @@
           const centroid = d3.geoCentroid(d);
           const regionLabel = getApproxRegion(centroid, lang);
 
-          countriesMap[id] = {
-            id,
-            fr,
-            en,
-            aliases: override ? override.aliases : [rawName],
-            regionFr: getApproxRegion(centroid, "fr"),
-            regionEn: getApproxRegion(centroid, "en"),
-            iso2: (override && override.iso2) ? override.iso2 : (NUMERIC_TO_ISO2[id] || null),
-            isSea: false
-          };
+          if (!countriesMap[id]) {
+            countriesMap[id] = {
+              id,
+              fr,
+              en,
+              aliases: override ? override.aliases : [rawName],
+              regionFr: getApproxRegion(centroid, "fr"),
+              regionEn: getApproxRegion(centroid, "en"),
+              iso2: (override && override.iso2) ? override.iso2 : (NUMERIC_TO_ISO2[id] || null),
+              isSea: false
+            };
+          }
         });
 
         // Dessin des polygones
