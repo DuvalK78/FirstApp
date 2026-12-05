@@ -387,23 +387,23 @@
         },
         rulesBody: `
           <p><strong>Goal:</strong> Find the names of all countries, territories, microstates, seas and oceans on the world map.</p>
-    // Overrides & alias pour certains IDs TopoJSON (évite que des îles écrasent le pays principal)
-    const SPECIAL_OVERRIDES = {
-      "383": { fr: "Kosovo", en: "Kosovo", aliases: ["kosovo"], iso2: "xk" },
-      "238": { fr: "Îles Falkland", en: "Falkland Islands", aliases: ["malouines", "iles malouines", "falkland", "falkland islands"], iso2: "fk" },
-      "260": { fr: "Terres australes et antarctiques françaises", en: "French Southern Territories", aliases: ["taaf", "terres australes", "french southern territories"], iso2: "tf" },
-      "250": { fr: "France", en: "France", aliases: ["france"], iso2: "fr" },
-      "826": { fr: "Royaume-Uni", en: "United Kingdom", aliases: ["uk", "royaume uni", "united kingdom", "grande bretagne"], iso2: "gb" },
-      "840": { fr: "États-Unis", en: "United States", aliases: ["usa", "etats unis", "united states", "us"], iso2: "us" },
-      "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" },
-      "036": { fr: "Australie", en: "Australia", aliases: ["australia", "australie"], iso2: "au" },
-      "554": { fr: "Nouvelle-Zélande", en: "New Zealand", aliases: ["new zealand", "nouvelle zelande"], iso2: "nz" },
-      "578": { fr: "Norvège", en: "Norway", aliases: ["norway", "norvege"], iso2: "no" },
-      "208": { fr: "Danemark", en: "Denmark", aliases: ["denmark", "danemark"], iso2: "dk" },
-      "528": { fr: "Pays-Bas", en: "Netherlands", aliases: ["netherlands", "pays bas", "hollande"], iso2: "nl" },
-      "156": { fr: "Chine", en: "China", aliases: ["china", "chine"], iso2: "cn" },
-      "643": { fr: "Russie", en: "Russia", aliases: ["russia", "russie"], iso2: "ru" },
-      "356": { fr: "Inde", en: "India", aliases: ["india", "inde"], iso2: "in" }
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Level 1 (+1 letter):</strong> Number of letters shown, with a button to reveal one letter at a time.</li>
+            <li><strong>Level 2 (1st letter):</strong> The first letter and number of dashes are shown.</li>
+            <li><strong>Level 3 (Dashes):</strong> Only the number of dashes is shown.</li>
+            <li><strong>Level 4 (No hint):</strong> No hint, type the name directly!</li>
+            <li><strong>Level 5 (Flags):</strong> Identify the territory from its flag.</li>
+          </ul>
+          <p><strong>Tip:</strong> In the <em>List</em>, click 📍 next to a territory to see its approximate geographic area.</p>
+        `,
+        victory: {
+          1: { icon: "🌟", title: "Level 1 Complete!", desc: "Well done, you completed the map with letter hints!" },
+          2: { icon: "🧭", title: "Level 2 Complete!", desc: "Great mastery! Next up: dashes only." },
+          3: { icon: "🗺️", title: "Level 3 Complete!", desc: "Impressive! You know the world inside out." },
+          4: { icon: "👑", title: "Master of the World!", desc: "Incredible! You beat the hardest level with no hints!" },
+          5: { icon: "🚩", title: "Flag Expert!", desc: "You matched every flag to the right territory!" }
+        }
+      }
     };
 
     // Territoires spéciaux (cercles cliquables) : micro-états, DOM-TOM, nations du UK, mers & océans
@@ -806,6 +806,30 @@
       } else if (currentLevel === 2) {
         revealedCount = 1;
       }
+
+      let letterIndex = 0;
+      const hintChars = Array.from(targetName).map((ch) => {
+        if (ch === " " || ch === "-" || ch === "’" || ch === "'") return ch;
+        const show = letterIndex < revealedCount;
+        letterIndex++;
+        return show ? ch : "_";
+      });
+      hintText.textContent = hintChars.join(" ");
+    }
+
+    function revealNextLetter() {
+      if (!selectedId || currentLevel !== 1) return;
+      const item = countriesMap[selectedId];
+      if (!item) return;
+      const targetName = lang === "fr" ? item.fr : item.en;
+      const totalLetters = Array.from(targetName).filter((ch) => ch !== " " && ch !== "-" && ch !== "’" && ch !== "'").length;
+      const current = revealedLetters[selectedId] || 0;
+      if (current < totalLetters) {
+        revealedLetters[selectedId] = current + 1;
+        saveState();
+        updateHint();
+      }
+    }
 
     function checkAnswerLive() {
       if (!selectedId || !countriesMap[selectedId]) return;
