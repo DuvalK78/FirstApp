@@ -223,6 +223,7 @@
 
       <form onsubmit="submitAnswer(event)" class="flex gap-2">
         <input id="answer-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false"
+          oninput="checkAnswerLive()"
           class="flex-1 min-w-0 bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-base sm:text-sm text-white placeholder-slate-400 outline-none transition-all"
           placeholder="Nom du pays..." />
         <button id="ui-btn-check" type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-all active:scale-95 shrink-0">
@@ -386,23 +387,23 @@
         },
         rulesBody: `
           <p><strong>Goal:</strong> Find the names of all countries, territories, microstates, seas and oceans on the world map.</p>
-          <ul class="list-disc pl-5 space-y-1">
-            <li><strong>Level 1 (+1 letter):</strong> Letter count shown, with a button to reveal one letter at a time.</li>
-            <li><strong>Level 2 (1st letter):</strong> First letter and dashes are displayed.</li>
-            <li><strong>Level 3 (Dashes):</strong> Only dashes are shown.</li>
-            <li><strong>Level 4 (No hint):</strong> No hints at all!</li>
-            <li><strong>Level 5 (Flags):</strong> Identify each territory from its flag.</li>
-          </ul>
-          <p><strong>Tip:</strong> In the <em>List</em>, click 📍 next to a territory to get its approximate geographic area.</p>
-        `,
-        victory: {
-          1: { icon: "🌟", title: "Level 1 Complete!", desc: "Great job completing the map with letter hints!" },
-          2: { icon: "🧭", title: "Level 2 Complete!", desc: "Awesome! Now try with dashes only." },
-          3: { icon: "🗺️", title: "Level 3 Complete!", desc: "Impressive geographic knowledge!" },
-          4: { icon: "👑", title: "World Master!", desc: "Unbelievable! You beat the hardest level with zero hints!" },
-          5: { icon: "🚩", title: "Flag Expert!", desc: "You matched every flag to its territory!" }
-        }
-      }
+    // Overrides & alias pour certains IDs TopoJSON (évite que des îles écrasent le pays principal)
+    const SPECIAL_OVERRIDES = {
+      "383": { fr: "Kosovo", en: "Kosovo", aliases: ["kosovo"], iso2: "xk" },
+      "238": { fr: "Îles Falkland", en: "Falkland Islands", aliases: ["malouines", "iles malouines", "falkland", "falkland islands"], iso2: "fk" },
+      "260": { fr: "Terres australes et antarctiques françaises", en: "French Southern Territories", aliases: ["taaf", "terres australes", "french southern territories"], iso2: "tf" },
+      "250": { fr: "France", en: "France", aliases: ["france"], iso2: "fr" },
+      "826": { fr: "Royaume-Uni", en: "United Kingdom", aliases: ["uk", "royaume uni", "united kingdom", "grande bretagne"], iso2: "gb" },
+      "840": { fr: "États-Unis", en: "United States", aliases: ["usa", "etats unis", "united states", "us"], iso2: "us" },
+      "275": { fr: "Palestine", en: "Palestine", aliases: ["palestine", "cisjordanie"], iso2: "ps" },
+      "036": { fr: "Australie", en: "Australia", aliases: ["australia", "australie"], iso2: "au" },
+      "554": { fr: "Nouvelle-Zélande", en: "New Zealand", aliases: ["new zealand", "nouvelle zelande"], iso2: "nz" },
+      "578": { fr: "Norvège", en: "Norway", aliases: ["norway", "norvege"], iso2: "no" },
+      "208": { fr: "Danemark", en: "Denmark", aliases: ["denmark", "danemark"], iso2: "dk" },
+      "528": { fr: "Pays-Bas", en: "Netherlands", aliases: ["netherlands", "pays bas", "hollande"], iso2: "nl" },
+      "156": { fr: "Chine", en: "China", aliases: ["china", "chine"], iso2: "cn" },
+      "643": { fr: "Russie", en: "Russia", aliases: ["russia", "russie"], iso2: "ru" },
+      "356": { fr: "Inde", en: "India", aliases: ["india", "inde"], iso2: "in" }
     };
 
     // Territoires spéciaux (cercles cliquables) : micro-états, DOM-TOM, nations du UK, mers & océans
@@ -806,30 +807,30 @@
         revealedCount = 1;
       }
 
-      let letterIndex = 0;
-      const masked = targetName
-        .split("")
-        .map((ch) => {
-          if (ch === " " || ch === "-") return "   ";
-          const show = letterIndex < revealedCount;
-          letterIndex++;
-          return show ? ch : "_";
-        })
-        .join(" ");
+    function checkAnswerLive() {
+      if (!selectedId || !countriesMap[selectedId]) return;
+      if (foundByLevel[currentLevel].includes(selectedId)) return;
 
-      hintText.textContent = masked;
-    }
+      const input = document.getElementById("answer-input");
+      const guess = normalizeText(input.value);
+      if (!guess) return;
 
-    function revealNextLetter() {
-      if (!selectedId || currentLevel !== 1) return;
       const item = countriesMap[selectedId];
-      const targetName = lang === "fr" ? item.fr : item.en;
-      const totalLetters = targetName.replace(/[\s\-]/g, "").length;
-      const current = revealedLetters[selectedId] || 0;
-      if (current < totalLetters) {
-        revealedLetters[selectedId] = current + 1;
+      const validNames = [item.fr, item.en, ...(item.aliases || [])].map(normalizeText);
+
+      if (validNames.includes(guess)) {
+        foundByLevel[currentLevel].push(selectedId);
         saveState();
-        updateHint();
+        const feedback = document.getElementById("feedback-msg");
+        feedback.textContent = I18N[lang].correct;
+        feedback.className = "text-xs mt-2 min-h-[16px] font-medium text-emerald-400";
+        updateMapStyles();
+        updateCounters();
+        renderCountryList();
+
+        if (foundByLevel[currentLevel].length === activeCountryIds.length) {
+          showVictoryModal();
+        }
       }
     }
 
