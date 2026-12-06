@@ -129,6 +129,9 @@
       <button id="btn-lvl-4" onclick="setLevel(4)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap text-slate-300 hover:text-white">
         <span class="lvl-label" data-lvl="4">Niv. 4</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="4">(Sans aide)</span>
       </button>
+      <button id="btn-lvl-5" onclick="setLevel(5)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white">
+        <span class="lvl-label" data-lvl="5">Niv. 5</span> <span class="hidden lg:inline text-slate-400 font-normal lvl-desc" data-lvl="5">(Drapeaux)</span>
+      </button>
     </div>
 
     <!-- Outils : Langue, Liste, Réinitialiser, Compteur -->
@@ -609,7 +612,7 @@
       fr: {
         subtitle: "Cliquez sur un pays pour le nommer",
         lvlLabel: "Niv.",
-        lvlDescs: { 1: "(+1 lettre)", 2: "(1ère lettre)", 3: "(Tirets)", 4: "(Sans aide)" },
+        lvlDescs: { 1: "(+1 lettre)", 2: "(1ère lettre)", 3: "(Tirets)", 4: "(Sans aide)", 5: "(Drapeaux)" },
         listBtn: "Liste",
         rulesBtn: "Règles",
         resetBtn: "Réinitialiser",
@@ -642,12 +645,13 @@
             <p>Retrouvez le nom de tous les pays et territoires du monde en cliquant directement sur la carte. Les majuscules, minuscules et accents ne sont pas obligatoires.</p>
           </div>
           <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 Les 4 Niveaux</h4>
+            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 Les 5 Niveaux</h4>
             <ul class="space-y-1.5 list-disc list-inside text-slate-300">
               <li><span class="font-semibold text-blue-300">Niveau 1 (+1 lettre) :</span> Vous pouvez révéler des lettres une par une grâce au bouton <em>+1 lettre</em>.</li>
               <li><span class="font-semibold text-blue-300">Niveau 2 (1ère lettre) :</span> Seule la première lettre et le nombre de lettres sont affichés.</li>
               <li><span class="font-semibold text-blue-300">Niveau 3 (Tirets) :</span> Uniquement le nombre de lettres sous forme de tirets.</li>
               <li><span class="font-semibold text-blue-300">Niveau 4 (Sans aide) :</span> Aucun indice ! Trouvez le pays de mémoire.</li>
+              <li><strong>Niveau 5 (Drapeaux) :</strong> Identifiez le territoire grâce à son drapeau.</li>
             </ul>
           </div>
           <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
@@ -663,7 +667,7 @@
       en: {
         subtitle: "Click on a country to name it",
         lvlLabel: "Lvl.",
-        lvlDescs: { 1: "(+1 letter)", 2: "(1st letter)", 3: "(Dashes)", 4: "(No hint)" },
+        lvlDescs: { 1: "(+1 letter)", 2: "(1st letter)", 3: "(Dashes)", 4: "(No hint)", 5:"(Flags)" },
         listBtn: "List",
         rulesBtn: "Rules",
         resetBtn: "Reset",
@@ -696,12 +700,13 @@
             <p>Find the name of every country and territory in the world by clicking directly on the map. Capitalization and accents are not required.</p>
           </div>
           <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
-            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 The 4 Levels</h4>
+            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 The 5 Levels</h4>
             <ul class="space-y-1.5 list-disc list-inside text-slate-300">
               <li><span class="font-semibold text-blue-300">Level 1 (+1 letter):</span> You can reveal letters one by one using the <em>+1 letter</em> button.</li>
               <li><span class="font-semibold text-blue-300">Level 2 (1st letter):</span> Only the first letter and word length are shown.</li>
               <li><span class="font-semibold text-blue-300">Level 3 (Dashes):</span> Only the number of letters is shown as dashes.</li>
               <li><span class="font-semibold text-blue-300">Level 4 (No hint):</span> No hints at all! Name the country from memory.</li>
+              <li><span class="font-semibold text-blue-300">Level 5 (Flags):</span> Identify the territory from its flag.</li>
             </ul>
           </div>
           <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
@@ -714,6 +719,30 @@
           </div>
         `
       }
+       // Table de correspondance ISO 3166-1 numérique -> alpha-2 pour les drapeaux (Niveau 5)
+    const NUMERIC_TO_ISO2 = {
+      "004":"af","008":"al","012":"dz","020":"ad","024":"ao","028":"ag","032":"ar","051":"am","036":"au","040":"at",
+      "031":"az","044":"bs","048":"bh","050":"bd","052":"bb","112":"by","056":"be","084":"bz","204":"bj","064":"bt",
+      "068":"bo","070":"ba","072":"bw","076":"br","096":"bn","100":"bg","854":"bf","108":"bi","132":"cv","116":"kh",
+      "120":"cm","124":"ca","140":"cf","148":"td","152":"cl","156":"cn","170":"co","174":"km","178":"cg","180":"cd",
+      "188":"cr","384":"ci","191":"hr","192":"cu","196":"cy","203":"cz","208":"dk","262":"dj","212":"dm","214":"do",
+      "218":"ec","818":"eg","222":"sv","226":"gq","232":"er","233":"ee","748":"sz","231":"et","242":"fj","246":"fi",
+      "250":"fr","266":"ga","270":"gm","268":"ge","276":"de","288":"gh","300":"gr","308":"gd","320":"gt","324":"gn",
+      "624":"gw","328":"gy","332":"ht","340":"hn","348":"hu","352":"is","356":"in","360":"id","364":"ir","368":"iq",
+      "372":"ie","376":"il","380":"it","388":"jm","392":"jp","400":"jo","398":"kz","404":"ke","296":"ki","408":"kp",
+      "410":"kr","414":"kw","417":"kg","418":"la","428":"lv","422":"lb","426":"ls","430":"lr","434":"ly","438":"li",
+      "440":"lt","442":"lu","450":"mg","454":"mw","458":"my","462":"mv","466":"ml","470":"mt","584":"mh","478":"mr",
+      "480":"mu","484":"mx","583":"fm","498":"md","492":"mc","496":"mn","499":"me","504":"ma","508":"mz","104":"mm",
+      "516":"na","520":"nr","524":"np","528":"nl","554":"nz","558":"ni","562":"ne","566":"ng","807":"mk","578":"no",
+      "512":"om","586":"pk","585":"pw","591":"pa","598":"pg","600":"py","604":"pe","608":"ph","616":"pl","620":"pt",
+      "634":"qa","642":"ro","643":"ru","646":"rw","659":"kn","662":"lc","670":"vc","882":"ws","674":"sm","678":"st",
+      "682":"sa","686":"sn","688":"rs","690":"sc","694":"sl","702":"sg","703":"sk","705":"si","090":"sb","706":"so",
+      "710":"za","728":"ss","724":"es","144":"lk","729":"sd","740":"sr","752":"se","756":"ch","760":"sy","158":"tw",
+      "762":"tj","834":"tz","764":"th","626":"tl","768":"tg","776":"to","780":"tt","788":"tn","792":"tr","795":"tm",
+      "798":"tv","800":"ug","804":"ua","784":"ae","826":"gb","840":"us","858":"uy","860":"uz","548":"vu","336":"va",
+      "862":"ve","704":"vn","887":"ye","894":"zm","716":"zw","275":"ps","732":"eh","010":"aq","304":"gl","630":"pr",
+      "540":"nc","258":"pf","238":"fk","260":"tf","383":"xk"
+     }
     };
 
     const STORAGE_KEY = "geoquiz_save_v1";
@@ -722,8 +751,8 @@
     let currentLang = "fr";
     let currentLevel = 1;
     let selectedCountryId = null;
-    // Progression sauvegardée par niveau (1 à 4)
-    let foundByLevel = { 1: [], 2: [], 3: [], 4: [] };
+    // Progression sauvegardée par niveau (1 à 5)
+    let foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
     let revealedLettersCount = {}; // Pour le niveau 1 : { countryId: count }
     let totalCountries = 0;
     let countryCoords = {}; // { id: [lon, lat] } pour l'indice de secteur
@@ -755,11 +784,11 @@
         if (state.currentLang === "fr" || state.currentLang === "en") {
           currentLang = state.currentLang;
         }
-        if ([1, 2, 3, 4].includes(state.currentLevel)) {
+        if ([1, 2, 3, 4, 5].includes(state.currentLevel)) {
           currentLevel = state.currentLevel;
         }
         if (state.foundByLevel) {
-          for (const lvl of [1, 2, 3, 4]) {
+          for (const lvl of [1, 2, 3, 4, 5]) {
             if (Array.isArray(state.foundByLevel[lvl])) {
               foundByLevel[lvl] = state.foundByLevel[lvl];
             }
@@ -787,9 +816,9 @@
         .trim();
     }
 
-    // Génère l'indice selon le niveau (1 à 4)
+    // Génère l'indice selon le niveau (1 à 5)
     function generateHint(name, level, countryId) {
-      if (level === 4) return "";
+      if (level === 5) return "";
       const chars = Array.from(name);
       const revealedCount = level === 1 ? (revealedLettersCount[countryId] || 1) : 1;
 
@@ -907,7 +936,7 @@
       const hintText = document.getElementById("hint-text");
       const revealBtn = document.getElementById("btn-reveal-letter");
 
-      if (currentLevel === 4) {
+      if (currentLevel === 5) {
         hintBox.classList.add("hidden");
       } else {
         hintBox.classList.remove("hidden");
@@ -1040,6 +1069,14 @@
           frDesc: "Exploit légendaire ! Vous avez complété le Niveau 4 sans aucun indice !",
           enDesc: "Legendary feat! You completed Level 4 with zero hints!",
           colors: ["#eab308", "#fde047", "#ef4444", "#3b82f6", "#10b981", "#a855f7"]
+        },
+        5: { 
+          icon: "🚩",
+          frTitle: "Expert en drapeaux !",
+          enTitle: "Flag Expert!",
+          frTitle: "Vous avez associez chaque drapeau à son territoire!",
+          enDesc: "You matched every flag to the right territory!"
+          colors: ["#f59e0b", "#fde047", "#f472b6", "#38bdf8", "#10b981"]
         }
       };
 
@@ -1055,7 +1092,7 @@
       canvas.height = window.innerHeight;
       const ctx = canvas.getContext("2d");
 
-      const particleCount = level === 4 ? 180 : 100 + level * 20;
+      const particleCount = level === 5 ? 180 : 100 + level * 20;
       const particles = Array.from({ length: particleCount }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * -canvas.height,
@@ -1201,7 +1238,7 @@
         }
         showToast(I18N[currentLang].resetCurrentDone);
       } else {
-        foundByLevel = { 1: [], 2: [], 3: [], 4: [] };
+        foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
         revealedLettersCount = {};
         showToast(I18N[currentLang].resetAllDone);
       }
