@@ -89,6 +89,23 @@
       stroke: #6ee7b7;
     }
 
+    .sea {
+      fill: #0e2a47;
+      stroke: #1d4f7c;
+      stroke-width: 0.5px;
+      vector-effect: non-scaling-stroke;
+      cursor: pointer;
+      transition: fill 0.2s ease, stroke 0.2s ease;
+    }
+    .sea:hover { fill: #2563eb; stroke: #93c5fd; }
+    .sea.selected { fill: #f59e0b; stroke: #fde68a; }
+    .sea.found { fill: #10b981; stroke: #6ee7b7; }
+    .sea.found:hover { fill: #059669; }
+    #sea-layer { display: none; }
+    svg.mode-seas #sea-layer { display: block; }
+    svg.mode-seas .country { fill: #111c30; stroke: #243044; pointer-events: none; }
+    svg.mode-seas .country-marker { display: none; }
+
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       20%, 60% { transform: translateX(-6px); }
@@ -115,6 +132,12 @@
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">GéoQuiz</h1>
         <p id="ui-subtitle" class="text-[11px] text-slate-400 hidden sm:block">Cliquez sur un pays pour le nommer</p>
       </div>
+    </div>
+
+    <!-- Sélecteur de mode : Pays / Mers & océans -->
+    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="Mode de jeu">
+      <button id="mode-countries" onclick="setMode('countries')" class="px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white">Pays &amp; territoires</button>
+      <button id="mode-seas" onclick="setMode('seas')" class="px-3 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">Mers &amp; océans</button>
     </div>
 
     <!-- Sélecteur de 5 niveaux -->
@@ -566,6 +589,34 @@
       "882": { fr: "Samoa", en: "Samoa" },
       "887": { fr: "Yémen", en: "Yemen" },
       "894": { fr: "Zambie", en: "Zambia" },
+      "660": { fr: "Anguilla", en: "Anguilla" },
+      "533": { fr: "Aruba", en: "Aruba" },
+      "531": { fr: "Curaçao", en: "Curaçao" },
+      "534": { fr: "Sint Maarten", en: "Sint Maarten" },
+      "663": { fr: "Saint-Martin", en: "Saint Martin" },
+      "652": { fr: "Saint-Barthélemy", en: "Saint Barthélemy" },
+      "500": { fr: "Montserrat", en: "Montserrat" },
+      "796": { fr: "Îles Turques-et-Caïques", en: "Turks and Caicos Islands" },
+      "850": { fr: "Îles Vierges des États-Unis", en: "US Virgin Islands" },
+      "535": { fr: "Bonaire", en: "Bonaire" },
+      "292": { fr: "Gibraltar", en: "Gibraltar" },
+      "832": { fr: "Jersey", en: "Jersey" },
+      "831": { fr: "Guernesey", en: "Guernsey" },
+      "833": { fr: "Île de Man", en: "Isle of Man" },
+      "744": { fr: "Svalbard et Jan Mayen", en: "Svalbard and Jan Mayen" },
+      "248": { fr: "Îles Åland", en: "Åland Islands" },
+      "612": { fr: "Îles Pitcairn", en: "Pitcairn Islands" },
+      "574": { fr: "Île Norfolk", en: "Norfolk Island" },
+      "772": { fr: "Tokelau", en: "Tokelau" },
+      "580": { fr: "Îles Mariannes du Nord", en: "Northern Mariana Islands" },
+      "162": { fr: "Île Christmas", en: "Christmas Island" },
+      "166": { fr: "Îles Cocos", en: "Cocos Islands" },
+      "654": { fr: "Sainte-Hélène", en: "Saint Helena" },
+      "334": { fr: "Îles Heard-et-McDonald", en: "Heard Island and McDonald Islands" },
+      "074": { fr: "Île Bouvet", en: "Bouvet Island" },
+      "239": { fr: "Géorgie du Sud-et-les Îles Sandwich du Sud", en: "South Georgia and the South Sandwich Islands" },
+      "086": { fr: "Territoire britannique de l'océan Indien", en: "British Indian Ocean Territory" },
+      "581": { fr: "Îles mineures éloignées des États-Unis", en: "US Minor Outlying Islands" },
       "GB-ENG": { fr: "Angleterre", en: "England" },
       "GB-SCT": { fr: "Écosse", en: "Scotland" },
       "GB-WLS": { fr: "Pays de Galles", en: "Wales" },
@@ -575,6 +626,38 @@
     // Coordonnées [longitude, latitude] pour les micro-états et îles (marqueurs cliquables)
     const FALLBACK_COORDS = {
       "016": [-170.7, -14.3],       // Samoa américaines
+      "660": [-63.07, 18.22],       // Anguilla
+      "533": [-69.97, 12.52],       // Aruba
+      "531": [-68.99, 12.17],       // Curaçao
+      "534": [-63.0, 18.02],        // Sint Maarten
+      "663": [-63.1, 18.1],         // Saint-Martin
+      "652": [-62.85, 17.9],        // Saint-Barthélemy
+      "500": [-62.19, 16.74],       // Montserrat
+      "796": [-71.8, 21.8],         // Îles Turques-et-Caïques
+      "850": [-64.8, 18.34],        // Îles Vierges des États-Unis
+      "535": [-68.26, 12.2],        // Bonaire
+      "292": [-5.35, 36.14],        // Gibraltar
+      "832": [-2.13, 49.21],        // Jersey
+      "831": [-2.58, 49.45],        // Guernesey
+      "833": [-4.55, 54.24],        // Île de Man
+      "744": [16.0, 78.2],          // Svalbard
+      "248": [20.0, 60.2],          // Åland
+      "612": [-128.32, -24.38],     // Pitcairn
+      "574": [167.95, -29.04],      // Norfolk
+      "772": [-171.85, -9.17],      // Tokelau
+      "580": [145.75, 15.2],        // Mariannes du Nord
+      "162": [105.69, -10.49],      // Christmas
+      "166": [96.87, -12.16],       // Cocos
+      "654": [-5.71, -15.95],       // Sainte-Hélène
+      "334": [73.5, -53.1],         // Heard-et-McDonald
+      "074": [3.36, -54.42],        // Bouvet
+      "239": [-36.5, -54.4],        // Géorgie du Sud
+      "086": [72.4, -7.3],          // Océan Indien britannique
+      "581": [-169.5, 16.7],        // Îles mineures éloignées des É.-U.
+      "258": [-149.4, -17.6],       // Polynésie française
+      "540": [165.6, -21.3],        // Nouvelle-Calédonie
+      "260": [69.5, -49.3],         // TAAF
+      "238": [-59.5, -51.7],        // Îles Falkland
       "020": [1.5218, 42.5063],     // Andorre
       "028": [-61.8, 17.06],        // Antigua-et-Barbuda
       "048": [50.55, 26.07],        // Bahreïn
@@ -645,13 +728,40 @@
       "260": ["taaf", "terres australes francaises", "terres australes et antarctiques francaises", "french southern territories"],
       "336": ["saint siege", "holy see", "vatican"],
       "254": ["guyane francaise", "french guiana"],
-      "638": ["reunion", "la reunion"]
+      "638": ["reunion", "la reunion"],
+      "744": ["svalbard", "spitzberg", "jan mayen"],
+      "239": ["georgie du sud", "south georgia", "iles sandwich du sud"],
+      "086": ["biot", "territoire britannique de l ocean indien"],
+      "581": ["iles mineures eloignees des etats unis", "us minor outlying islands"],
+      "850": ["iles vierges americaines", "american virgin islands", "us virgin islands", "iles vierges des etats unis"],
+      "162": ["christmas island", "ile christmas", "christmas"],
+      "796": ["iles turques et caiques", "turks and caicos", "turks et caicos"],
+      "248": ["aland", "iles aland"],
+      "612": ["pitcairn"],
+      "574": ["norfolk"],
+      "166": ["cocos", "iles cocos", "cocos keeling", "iles cocos keeling"],
+      "580": ["mariannes du nord", "iles mariannes"],
+      "334": ["heard et mcdonald", "heard island", "iles heard et mcdonald"],
+      "074": ["bouvet"],
+      "534": ["saint martin partie neerlandaise", "sint maarten"],
+      "S-CHN": ["manche", "la manche", "english channel", "the channel", "channel"],
+      "S-PER": ["golfe arabo persique", "arabian gulf", "persian gulf"],
+      "S-NOR": ["nord", "north sea"],
+      "S-GOM": ["golfe du mexique", "gulf of mexico"],
+      "S-AUS": ["antarctique", "ocean antarctique", "antarctic ocean"],
+      "S-ARC": ["ocean glacial arctique", "glacial arctique"]
     };
 
     // Traductions de l'interface
     const I18N = {
       fr: {
         subtitle: "Cliquez sur un pays pour le nommer",
+        subtitleSea: "Cliquez sur une mer ou un océan pour le nommer",
+        modeCountries: "Pays & territoires",
+        modeSeas: "Mers & océans",
+        selectedLabelSea: "Zone sélectionnée",
+        inputPlaceholderSea: "Entrez le nom de la mer ou de l'océan...",
+        listTitleSea: "Liste des mers & océans",
         lvlLabel: "Niv.",
         lvlDescs: { 1: "(+1 lettre)", 2: "(1ère lettre)", 3: "(Tirets)", 4: "(Sans aide)", 5: "(Drapeaux)" },
         listBtn: "Liste",
@@ -703,10 +813,20 @@
             <h4 class="font-bold text-white mb-1 text-sm">💾 Sauvegarde automatique</h4>
             <p>Votre progression est sauvegardée automatiquement sur votre appareil pour chaque niveau. Vous pouvez tout remettre à zéro via le bouton <strong>Réinitialiser</strong>.</p>
           </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">🌊 Modes de jeu</h4>
+            <p>Basculez entre <strong>Pays &amp; territoires</strong> et <strong>Mers &amp; océans</strong> avec le sélecteur en haut. Chaque mode a sa propre progression. Le mode Mers &amp; océans propose les niveaux 1 à 4 (pas de drapeaux). Les contours des mers sont approximatifs : cliquez au milieu de la zone.</p>
+          </div>
         `
       },
       en: {
         subtitle: "Click on a country to name it",
+        subtitleSea: "Click on a sea or ocean to name it",
+        modeCountries: "Countries & territories",
+        modeSeas: "Seas & oceans",
+        selectedLabelSea: "Selected area",
+        inputPlaceholderSea: "Enter sea or ocean name...",
+        listTitleSea: "Seas & oceans list",
         lvlLabel: "Lvl.",
         lvlDescs: { 1: "(+1 letter)", 2: "(1st letter)", 3: "(Dashes)", 4: "(No hint)", 5: "(Flags)" },
         listBtn: "List",
@@ -758,6 +878,10 @@
             <h4 class="font-bold text-white mb-1 text-sm">💾 Auto-Save</h4>
             <p>Your progress is automatically saved on your device for each level. You can reset a level or your entire progress using the <strong>Reset</strong> button.</p>
           </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">🌊 Game modes</h4>
+            <p>Switch between <strong>Countries &amp; territories</strong> and <strong>Seas &amp; oceans</strong> using the selector at the top. Each mode has its own progress. Seas &amp; oceans offers levels 1 to 4 (no flags). Sea outlines are approximate: click in the middle of the area.</p>
+          </div>
         `
       }
     };
@@ -787,8 +911,173 @@
       "776":"to","780":"tt","784":"ae","788":"tn","792":"tr","795":"tm","798":"tv","800":"ug","804":"ua","807":"mk",
       "818":"eg","826":"gb","834":"tz","840":"us","854":"bf","858":"uy","860":"uz","862":"ve","876":"wf","882":"ws",
       "887":"ye","894":"zm",
+      "660":"ai","533":"aw","531":"cw","534":"sx","663":"mf","652":"bl","500":"ms","796":"tc","850":"vi","535":"bq",
+      "292":"gi","832":"je","831":"gg","833":"im","744":"sj","248":"ax","612":"pn","574":"nf","772":"tk","580":"mp",
+      "162":"cx","166":"cc","654":"sh","334":"hm","074":"bv","239":"gs","086":"io","581":"um",
       "GB-ENG":"gb-eng","GB-SCT":"gb-sct","GB-WLS":"gb-wls","GB-NIR":"gb-nir"
     };
+
+    // ---------- Mers & océans ----------
+    const ALL_SEL = ".country, .country-marker, .sea";
+    const capRing = (lat) => [-179.9, -120, -60, 0, 60, 120, 179.9].map(lon => [lon, lat]);
+
+    // Contours approximatifs [lon, lat]. Les terres sont dessinées par-dessus, seules les parties en eau comptent.
+    const SEAS = [
+      // --- Océans ---
+      { id: "S-PAC", fr: "Océan Pacifique", en: "Pacific Ocean", ring: [[-168,66],[-150,60],[-140,58],[-128,50],[-124,40],[-117,32],[-108,24],[-97,16],[-88,13],[-83,9],[-79,8.5],[-77,2],[-75,-5],[-70,-14],[-68,-20],[-70,-33],[-72,-42],[-70,-50],[-67,-56],[-67,-60],[-120,-60],[147,-60],[147,-45],[146,-39],[145,-30],[144,-18],[142,-11],[136,-5],[130,-2],[125,5],[119,10],[115,20],[110,30],[116,40],[128,44],[140,50],[150,62],[165,64],[179.9,66]] },
+      { id: "S-ATL", fr: "Océan Atlantique", en: "Atlantic Ocean", ring: [[-52,60],[-40,63],[-25,66],[-5,66],[8,62],[8,58],[1,50],[-1,46],[-3,41],[-6.2,36.2],[-6,33],[-9,28],[-12,22],[-14,14],[-12,8],[-6,4],[4,4],[9,3],[11,-3],[13,-9],[13,-17],[16,-27],[18,-34],[20,-36],[20,-60],[-67,-60],[-67,-56],[-70,-50],[-72,-42],[-70,-33],[-69,-20],[-68,-8],[-70,2],[-70,8],[-63,10],[-61,11],[-61,18],[-66,19.5],[-72,21],[-76,21.5],[-79,23.5],[-80,25.5],[-81,28],[-81,31],[-79,34],[-76,37],[-75,40],[-70,42],[-66,45],[-61,46],[-60,50],[-57,52],[-60,55],[-63,58],[-60,60]] },
+      { id: "S-IND", fr: "Océan Indien", en: "Indian Ocean", ring: [[20,-60],[20,-36],[24,-33],[30,-27],[34,-18],[38,-8],[42,-1],[46,6],[50,11],[50,16],[54,22],[58,22],[62,30],[72,30],[80,26],[85,25],[92,22],[98,18],[99,8],[101,2],[104,-4],[108,-8],[115,-9],[122,-10],[130,-12],[135,-14],[140,-22],[146,-36],[147,-45],[147,-60]] },
+      { id: "S-AUS", fr: "Océan Austral", en: "Southern Ocean", ring: capRing(-60) },
+      { id: "S-ARC", fr: "Océan Arctique", en: "Arctic Ocean", ring: capRing(66.5) },
+      // --- Mers ---
+      { id: "S-MED", fr: "Mer Méditerranée", en: "Mediterranean Sea", ring: [[-5.6,35.9],[-5.6,39],[1,42.5],[5,44],[10,45],[14,46],[19,43],[22,41],[26.2,40.3],[30,40.5],[36,38.5],[36.2,36.5],[36,34],[35,31],[30,31],[20,30.5],[11,33],[10,35],[9,37.3],[0,35.6]] },
+      { id: "S-BLK", fr: "Mer Noire", en: "Black Sea", ring: [[28,41.3],[28.3,43.8],[29.7,45.8],[31.8,46.6],[34,45.3],[36.7,45.2],[38.5,44.5],[41.5,42],[41.5,41.2],[36,41.8],[31,41.2]] },
+      { id: "S-MAR", fr: "Mer de Marmara", en: "Sea of Marmara", ring: [[26.7,40.3],[29.9,40.3],[29.9,41.1],[26.7,41.1]] },
+      { id: "S-AEG", fr: "Mer Égée", en: "Aegean Sea", ring: [[22.8,35.2],[22.8,40.8],[26.2,40.8],[26.5,40.2],[27.4,38.5],[27.8,36.8],[26,35.4]] },
+      { id: "S-ION", fr: "Mer Ionienne", en: "Ionian Sea", ring: [[15.2,34.5],[15.2,38],[17.5,40.2],[19.5,40],[21,37.5],[22.5,36],[22,34.5]] },
+      { id: "S-ADR", fr: "Mer Adriatique", en: "Adriatic Sea", ring: [[12.2,45.6],[13.6,45.8],[15.5,44],[18.4,42],[19.6,41.9],[19.4,40.2],[17.8,40.5],[16,41.8],[14,42.6],[12.4,44.5]] },
+      { id: "S-TYR", fr: "Mer Tyrrhénienne", en: "Tyrrhenian Sea", ring: [[8.4,41],[9.6,43.4],[12,42.2],[15.6,40],[15.6,38.2],[13,38],[10.5,38.8],[8.4,39.2]] },
+      { id: "S-BAL", fr: "Mer Baltique", en: "Baltic Sea", ring: [[10,54.5],[14,54.2],[21,55],[24,57],[28,59.5],[30,60],[25,60.2],[22,60],[21.5,61.5],[21.5,63],[24,65],[25.5,65.7],[22,65.5],[19,63.5],[17.5,61],[18,59.5],[17,57.5],[15.5,56],[13,55.5],[11,55.5]] },
+      { id: "S-NOR", fr: "Mer du Nord", en: "North Sea", ring: [[1.8,51.1],[4,51.5],[6,53.4],[8.5,54.3],[8.2,57],[10.5,58.6],[9,59.2],[5,59.5],[5,61.5],[0,61.5],[-2,60],[-3,58.6],[-2,57],[-1,55],[0.2,53.5],[1.7,52.5]] },
+      { id: "S-CHN", fr: "La Manche", en: "English Channel", ring: [[-5.4,49.3],[-4.2,50.3],[0,50.6],[1.6,51],[1.9,50.2],[0.5,49.4],[-1.5,49.7],[-3.5,48.8]] },
+      { id: "S-IRL", fr: "Mer d'Irlande", en: "Irish Sea", ring: [[-6,52.4],[-6,55.2],[-4.8,55.3],[-3.2,54],[-4.1,53.2],[-5.2,52.3]] },
+      { id: "S-CLT", fr: "Mer Celtique", en: "Celtic Sea", ring: [[-10,48.6],[-10,52],[-5.6,52],[-5.3,50],[-5.2,48.8]] },
+      { id: "S-BIS", fr: "Golfe de Gascogne", en: "Bay of Biscay", ring: [[-10,43.4],[-10,48],[-5.2,48.5],[-2,47.5],[-1.2,44.5],[-1.8,43.5],[-5,43.5]] },
+      { id: "S-NWG", fr: "Mer de Norvège", en: "Norwegian Sea", ring: [[-12,65],[-8,71],[8,73],[16,71],[13,67],[7,63],[2,62],[-5,63],[-9,64]] },
+      { id: "S-GRL", fr: "Mer du Groenland", en: "Greenland Sea", ring: [[-21,70],[-18,78],[-5,80],[10,79],[8,73],[-8,71],[-12,70.2]] },
+      { id: "S-BAR", fr: "Mer de Barents", en: "Barents Sea", ring: [[16,71],[10,76],[25,80],[55,79],[62,74],[57,70.5],[44,68.5],[33,69.5],[26,71]] },
+      { id: "S-WHT", fr: "Mer Blanche", en: "White Sea", ring: [[33.5,66.2],[36,64.2],[40,64.2],[43,66],[40,67.2],[36,66.8]] },
+      { id: "S-KAR", fr: "Mer de Kara", en: "Kara Sea", ring: [[58,70.5],[62,74],[68,78],[82,81],[100,79],[100,76],[90,74],[80,73],[73,72],[70,70.5],[66,69]] },
+      { id: "S-LAP", fr: "Mer de Laptev", en: "Laptev Sea", ring: [[100,76],[100,79.5],[130,80],[143,77],[142,72.5],[128,71.5],[118,73],[108,75]] },
+      { id: "S-ESS", fr: "Mer de Sibérie orientale", en: "East Siberian Sea", ring: [[142,76],[150,77],[175,76],[179.9,72],[172,69.5],[160,69.5],[150,71],[142,73]] },
+      { id: "S-CHK", fr: "Mer des Tchouktches", en: "Chukchi Sea", ring: [[172,69.5],[179.9,72],[-170,74],[-158,71.8],[-162,69],[-166,67.5],[-169,66.5],[-173,66.5],[-179,67.8],[176,68]] },
+      { id: "S-BEA", fr: "Mer de Beaufort", en: "Beaufort Sea", ring: [[-156,71.5],[-150,76],[-125,76],[-120,72.5],[-128,70],[-140,69.5],[-150,70.5]] },
+      { id: "S-BER", fr: "Mer de Béring", en: "Bering Sea", ring: [[163,59.5],[167,62],[174,64],[179.9,65.5],[-172,65.5],[-166,64],[-165,61],[-161,58.5],[-163,55.5],[-172,53],[-179.9,51.5],[175,51.5],[168,54.5],[163,57]] },
+      { id: "S-OKH", fr: "Mer d'Okhotsk", en: "Sea of Okhotsk", ring: [[135,54.5],[142,59.5],[155,60],[158,57],[156,51.5],[147,47],[143,45.5],[142,49],[141,53],[138,54]] },
+      { id: "S-JAP", fr: "Mer du Japon", en: "Sea of Japan", ring: [[129,35.5],[128,38],[129.5,41],[131,43],[135,44],[140,48],[141.5,51],[142,46],[141,43],[139,39.5],[137,37],[134,35.5],[131.5,34.5]] },
+      { id: "S-YEL", fr: "Mer Jaune", en: "Yellow Sea", ring: [[121.8,31.5],[120,35],[120.8,37.6],[122.5,37.3],[124.5,38.3],[126.3,37],[126.3,34.8],[125,33.2]] },
+      { id: "S-ECS", fr: "Mer de Chine orientale", en: "East China Sea", ring: [[122,31.5],[125,33.2],[129.5,34],[130,32],[128,28],[124,24.8],[121.8,25.2],[120.8,27],[121.5,29.5]] },
+      { id: "S-PHL", fr: "Mer des Philippines", en: "Philippine Sea", ring: [[122.5,24.5],[128,28.5],[134,32],[139,34],[142,33],[142,24],[138,15],[134,8],[129,5],[127,7],[126.5,12],[124.5,18],[122.3,20]] },
+      { id: "S-SCS", fr: "Mer de Chine méridionale", en: "South China Sea", ring: [[108,21],[113,22],[117,23],[121,22],[121,17],[120,13],[117.5,9.5],[115,6],[113,3.5],[109.5,2],[106,2.2],[104.2,1.4],[103.5,4],[103.5,7],[105,8.6],[106,9.8],[108.5,11],[109.2,14],[108.5,17],[106.8,19.5]] },
+      { id: "S-GOT", fr: "Golfe de Thaïlande", en: "Gulf of Thailand", ring: [[100,13.5],[100,8],[103,9],[105,10],[103,12],[101,13.6]] },
+      { id: "S-SUL", fr: "Mer de Sulu", en: "Sulu Sea", ring: [[118,9.8],[120.5,12],[122.3,11.5],[122.8,9],[121,6.2],[119,6],[117.2,7.5]] },
+      { id: "S-CEL", fr: "Mer de Célèbes", en: "Celebes Sea", ring: [[117.8,5.5],[120,6.8],[123,8],[126.3,7.2],[126,4],[124.5,1.8],[120.5,0.9],[118.8,1.5]] },
+      { id: "S-JAV", fr: "Mer de Java", en: "Java Sea", ring: [[105.5,-4.5],[108,-3],[112,-3.2],[116,-3.5],[116.5,-5.5],[114,-6.8],[110,-6.2],[106,-6]] },
+      { id: "S-BND", fr: "Mer de Banda", en: "Banda Sea", ring: [[121,-4],[124,-2.5],[129,-3],[131.5,-4.5],[131,-7],[128,-8],[124,-8.5],[121.5,-7]] },
+      { id: "S-ARF", fr: "Mer d'Arafura", en: "Arafura Sea", ring: [[133,-11.5],[131,-9],[135,-6.5],[139,-7.5],[141.7,-9.5],[141,-11.5],[140,-17.5],[136.5,-15.5],[136.5,-12.2]] },
+      { id: "S-TIM", fr: "Mer de Timor", en: "Timor Sea", ring: [[122,-11],[124,-9.5],[128,-9],[130,-9.8],[132,-11.5],[129,-14.5],[124,-15],[122,-13]] },
+      { id: "S-COR", fr: "Mer de Corail", en: "Coral Sea", ring: [[143,-10.5],[148,-9],[155,-10],[160,-11],[165,-16],[166,-22],[160,-26],[154,-27],[153,-24],[150,-18],[146,-15],[144,-13]] },
+      { id: "S-TAS", fr: "Mer de Tasman", en: "Tasman Sea", ring: [[153.5,-28],[160,-29],[168,-34],[173,-34.8],[171,-41],[168,-46],[163,-46],[156,-40],[151,-38],[150.5,-34],[152,-31]] },
+      { id: "S-ARB", fr: "Mer d'Arabie", en: "Arabian Sea", ring: [[51,11.5],[56,17.5],[58,23],[61,25.2],[66.5,24.5],[70,21],[73,17],[75,12],[77,8],[73,1],[63,0],[54,3],[51.5,8]] },
+      { id: "S-BEN", fr: "Golfe du Bengale", en: "Bay of Bengal", ring: [[80,15.5],[80.2,9.8],[84,6],[90,5.5],[93,6],[93.5,12],[94,17],[94.5,19.5],[91.5,22.2],[89,21.8],[86.5,20],[83,17.5]] },
+      { id: "S-AND", fr: "Mer d'Andaman", en: "Andaman Sea", ring: [[94,6],[98,6.5],[98.5,10],[98.5,14],[97.5,16.5],[94.5,17],[93.2,13]] },
+      { id: "S-PER", fr: "Golfe Persique", en: "Persian Gulf", ring: [[48.3,29.9],[50.5,29.5],[52.5,27.5],[55,26.8],[56.5,26.6],[56.6,25.8],[55.5,25.3],[54,24.2],[52,24],[51.5,25.6],[50.8,26],[50,26.8],[48.5,28.5]] },
+      { id: "S-OMN", fr: "Golfe d'Oman", en: "Gulf of Oman", ring: [[56.6,26.6],[58,25.7],[61.5,25.2],[60,22.8],[58.5,23.5],[57,24.6],[56.4,25.4]] },
+      { id: "S-RED", fr: "Mer Rouge", en: "Red Sea", ring: [[32.4,30],[34.2,27.8],[36.5,24.5],[38.8,21],[41.3,16.5],[43.5,12.8],[42.4,12.7],[40,15.3],[38.3,18.5],[36.2,22],[34.5,25.5],[32.6,28.5]] },
+      { id: "S-ADN", fr: "Golfe d'Aden", en: "Gulf of Aden", ring: [[43.3,12.4],[46,13.5],[51.5,13],[51.2,11.8],[46,10.8],[43.3,11.5]] },
+      { id: "S-CAS", fr: "Mer Caspienne", en: "Caspian Sea", ring: [[46.8,45],[49,46.8],[53,46.8],[53.2,44],[51,41.8],[53.8,40],[53.8,37],[50.5,36.8],[49,38],[48.5,41.5],[46.8,43.5]] },
+      { id: "S-CAR", fr: "Mer des Caraïbes", en: "Caribbean Sea", ring: [[-87,18.8],[-86,21],[-81,21.8],[-77,20],[-74,19.7],[-71,18.3],[-68,17.7],[-65,17.8],[-63,17.3],[-61.2,14],[-61.2,11],[-64,10.6],[-68,11.5],[-72,12.2],[-75,10.8],[-77,8.7],[-79.8,9.5],[-83,10.5],[-83.7,13],[-83.3,15.5],[-87,16.2]] },
+      { id: "S-GOM", fr: "Golfe du Mexique", en: "Gulf of Mexico", ring: [[-97.8,22],[-97,26],[-94,29.2],[-90,29.2],[-88,30.3],[-85,29.8],[-83,29],[-82,26.5],[-80.2,25.5],[-81,24.5],[-84,23.5],[-86,21.6],[-90,21.5],[-91,19],[-95,18.5],[-96.5,19.5]] },
+      { id: "S-SAR", fr: "Mer des Sargasses", en: "Sargasso Sea", ring: [[-77,34],[-45,34],[-43,26],[-55,22],[-70,24],[-76,28]] },
+      { id: "S-LAB", fr: "Mer du Labrador", en: "Labrador Sea", ring: [[-64,60.5],[-59,55],[-52,53],[-48,60],[-52,63.5],[-58,64],[-62,62.5]] },
+      { id: "S-HUD", fr: "Baie d'Hudson", en: "Hudson Bay", ring: [[-94,59],[-92,63],[-87,64.2],[-82,62.8],[-78,62.2],[-77,58],[-79,55],[-82,52.8],[-85,55.5],[-89,56.8],[-93,58.5]] },
+      { id: "S-BAF", fr: "Baie de Baffin", en: "Baffin Bay", ring: [[-78,71],[-68,67],[-62,66.5],[-54,67.5],[-55,72],[-58,76],[-70,78],[-78,76.5]] },
+      { id: "S-GAL", fr: "Golfe d'Alaska", en: "Gulf of Alaska", ring: [[-160,57],[-154,59.5],[-148,60.3],[-142,59.8],[-135,56],[-132,53],[-140,52],[-150,52],[-158,54]] },
+      { id: "S-GCA", fr: "Golfe de Californie", en: "Gulf of California", ring: [[-114.8,31.5],[-113.5,29],[-112,27],[-110.5,24.5],[-109.4,23.1],[-107.8,24.5],[-110,27.5],[-112.5,30],[-114.5,31.7]] },
+      { id: "S-GOG", fr: "Golfe de Guinée", en: "Gulf of Guinea", ring: [[-9,3.5],[-7.8,4.4],[-3,5.1],[2,6],[4,6.3],[6,4.3],[8.7,4.2],[9.4,3.2],[9.5,0.5],[9,-1.5],[8,-3],[-5,-3],[-9,0]] },
+      { id: "S-WED", fr: "Mer de Weddell", en: "Weddell Sea", ring: [[-62,-63.5],[-62,-73],[-50,-78],[-35,-78],[-25,-73],[-20,-70],[-30,-64],[-45,-60.5]] },
+      { id: "S-ROS", fr: "Mer de Ross", en: "Ross Sea", ring: [[166,-71],[178,-68],[-170,-70],[-158,-72],[-150,-75],[-160,-78],[-175,-78],[175,-78.5],[165,-77]] },
+      { id: "S-SCO", fr: "Mer de Scotia", en: "Scotia Sea", ring: [[-58,-56],[-50,-53],[-38,-53],[-28,-56],[-30,-60],[-42,-62],[-55,-61]] }
+    ];
+    const SEAS_DB = {};
+    SEAS.forEach(sea => { SEAS_DB[sea.id] = { fr: sea.fr, en: sea.en }; });
+
+    // Interpole les arêtes (en lon/lat) pour que les polygones suivent la forme voulue sur la sphère
+    function densifyRing(pts, step) {
+      const out = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        let dlon = b[0] - a[0];
+        if (dlon > 180) dlon -= 360;
+        if (dlon < -180) dlon += 360;
+        const dlat = b[1] - a[1];
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(dlon), Math.abs(dlat)) / step));
+        for (let k = 0; k < n; k++) {
+          let lon = a[0] + (dlon * k) / n;
+          if (lon > 180) lon -= 360;
+          if (lon < -180) lon += 360;
+          out.push([lon, a[1] + (dlat * k) / n]);
+        }
+      }
+      out.push(out[0]);
+      return out;
+    }
+
+    function buildSeaFeatures() {
+      return SEAS.map(sea => {
+        const ring = densifyRing(sea.ring, 3);
+        const poly = { type: "Polygon", coordinates: [ring] };
+        // d3 attend un sens d'enroulement précis : on inverse si le polygone couvre "le reste du globe"
+        if (d3.geoArea(poly) > 2 * Math.PI) ring.reverse();
+        return { type: "Feature", id: sea.id, geometry: poly };
+      });
+    }
+
+    function getEntry(id) {
+      return COUNTRIES_DB[id] || SEAS_DB[id];
+    }
+
+    function getFoundArrays() {
+      return currentMode === "seas" ? seaFoundByLevel : foundByLevel;
+    }
+
+    function modeIds() {
+      return currentMode === "seas" ? Object.keys(SEAS_DB) : Object.keys(countryCoords);
+    }
+
+    function modeTotal() {
+      return currentMode === "seas" ? Object.keys(SEAS_DB).length : totalCountries;
+    }
+
+    // Variantes acceptées pour une mer/un océan : avec ou sans "mer de", "golfe", "océan", "sea", etc.
+    function seaVariants(name) {
+      const n = normalizeText(name);
+      const v = new Set([n]);
+      const add = (x) => { x = x.trim(); if (x) v.add(x); };
+      add(n.replace(/^(mer|golfe|baie|ocean) (de la |du |des |de |d )?/, ""));
+      add(n.replace(/^(sea|gulf|bay) of (the )?/, ""));
+      add(n.replace(/ (ocean|sea|gulf|bay)$/, ""));
+      add(n.replace(/^the /, ""));
+      return v;
+    }
+
+    function buildAnswers(id) {
+      const entry = getEntry(id);
+      const set = new Set([normalizeText(entry.fr), normalizeText(entry.en), ...(ALIASES[id] || [])]);
+      if (SEAS_DB[id]) {
+        seaVariants(entry.fr).forEach(x => set.add(x));
+        seaVariants(entry.en).forEach(x => set.add(x));
+      }
+      return set;
+    }
+
+    function setMode(mode) {
+      currentMode = mode === "seas" ? "seas" : "countries";
+      if (svg) svg.classed("mode-seas", currentMode === "seas");
+      const on = "px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white";
+      const off = "px-3 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white";
+      document.getElementById("mode-countries").className = currentMode === "countries" ? on : off;
+      document.getElementById("mode-seas").className = currentMode === "seas" ? on : off;
+      closePanel();
+      applyTranslations();
+      if (currentMode === "seas" && currentLevel === 5) currentLevel = 4;
+      setLevel(currentLevel);
+      if (!document.getElementById("list-modal").classList.contains("hidden")) {
+        renderCountryList();
+      }
+      saveState();
+    }
 
     const STORAGE_KEY = "geoquiz_save_v1";
 
@@ -798,6 +1087,8 @@
     let selectedCountryId = null;
     // Progression sauvegardée par niveau (1 à 5)
     let foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+    let currentMode = "countries"; // "countries" | "seas"
+    let seaFoundByLevel = { 1: [], 2: [], 3: [], 4: [] };
     let revealedLettersCount = {}; // Pour le niveau 1 : { countryId: count }
     let totalCountries = 0;
     let countryCoords = {}; // { id: [lon, lat] } pour l'indice de secteur
@@ -811,7 +1102,9 @@
         const state = {
           currentLang,
           currentLevel,
+          currentMode,
           foundByLevel,
+          seaFoundByLevel,
           revealedLettersCount
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -832,6 +1125,16 @@
         if ([1, 2, 3, 4, 5].includes(state.currentLevel)) {
           currentLevel = state.currentLevel;
         }
+        if (state.currentMode === "seas" || state.currentMode === "countries") {
+          currentMode = state.currentMode;
+        }
+        if (state.seaFoundByLevel) {
+          for (const lvl of [1, 2, 3, 4]) {
+            if (Array.isArray(state.seaFoundByLevel[lvl])) {
+              seaFoundByLevel[lvl] = state.seaFoundByLevel[lvl];
+            }
+          }
+        }
         if (state.foundByLevel) {
           for (const lvl of [1, 2, 3, 4, 5]) {
             if (Array.isArray(state.foundByLevel[lvl])) {
@@ -848,7 +1151,7 @@
     }
 
     function getFoundSet() {
-      return new Set(foundByLevel[currentLevel] || []);
+      return new Set(getFoundArrays()[currentLevel] || []);
     }
 
     function normalizeText(str) {
@@ -883,7 +1186,7 @@
 
     function revealNextLetter() {
       if (!selectedCountryId || currentLevel !== 1) return;
-      const name = COUNTRIES_DB[selectedCountryId][currentLang];
+      const name = getEntry(selectedCountryId)[currentLang];
       const totalLetters = Array.from(name).filter(c => c !== " " && c !== "-" && c !== "'" && c !== "’").length;
       const current = revealedLettersCount[selectedCountryId] || 1;
       if (current < totalLetters) {
@@ -915,7 +1218,10 @@
     function applyTranslations() {
       const t = I18N[currentLang];
       document.documentElement.lang = currentLang;
-      document.getElementById("ui-subtitle").textContent = t.subtitle;
+      const seasMode = currentMode === "seas";
+      document.getElementById("ui-subtitle").textContent = seasMode ? t.subtitleSea : t.subtitle;
+      document.getElementById("mode-countries").textContent = t.modeCountries;
+      document.getElementById("mode-seas").textContent = t.modeSeas;
       document.getElementById("ui-list-btn").textContent = t.listBtn;
       document.getElementById("ui-rules-btn").textContent = t.rulesBtn;
       document.getElementById("ui-reset-btn").textContent = t.resetBtn;
@@ -923,12 +1229,12 @@
       document.getElementById("ui-remaining-label").textContent = t.remainingLabel;
       const loadingEl = document.getElementById("ui-loading");
       if (loadingEl) loadingEl.textContent = t.loading;
-      document.getElementById("ui-selected-label").textContent = t.selectedLabel;
+      document.getElementById("ui-selected-label").textContent = seasMode ? t.selectedLabelSea : t.selectedLabel;
       document.getElementById("ui-hint-label").textContent = t.hintLabel;
       document.getElementById("btn-reveal-letter").textContent = t.revealBtn;
-      document.getElementById("country-input").placeholder = t.inputPlaceholder;
+      document.getElementById("country-input").placeholder = seasMode ? t.inputPlaceholderSea : t.inputPlaceholder;
       document.getElementById("ui-verify-btn").textContent = t.verifyBtn;
-      document.getElementById("ui-list-title").textContent = t.listTitle;
+      document.getElementById("ui-list-title").textContent = seasMode ? t.listTitleSea : t.listTitle;
       document.getElementById("ui-list-sub").textContent = t.listSub;
       document.getElementById("list-search").placeholder = t.searchPlaceholder;
       document.getElementById("ui-reset-modal-title").textContent = t.resetModalTitle;
@@ -949,12 +1255,14 @@
     }
 
     function setLevel(lvl) {
+      if (currentMode === "seas" && lvl === 5) lvl = 4;
       currentLevel = lvl;
       document.querySelectorAll(".lvl-btn").forEach((btn, i) => {
         const active = i + 1 === lvl;
         btn.className = active
           ? "lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 bg-blue-600 text-white shadow"
           : "lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 text-slate-300 hover:text-white";
+        if (currentMode === "seas" && i === 4) btn.className += " hidden";
         const desc = btn.querySelector(".lvl-desc");
         if (desc) {
           desc.classList.toggle("text-blue-200", active);
@@ -976,15 +1284,15 @@
 
     function refreshMapFoundState() {
       const foundSet = getFoundSet();
-      d3.selectAll(".country, .country-marker").classed("found", function () {
-        const id = this.id.replace("country-", "").replace("marker-", "");
+      d3.selectAll(ALL_SEL).classed("found", function () {
+        const id = this.id.replace(/^(country|marker|sea)-/, "");
         return foundSet.has(id);
       });
     }
 
     function updatePanelHint() {
       if (!selectedCountryId) return;
-      const name = COUNTRIES_DB[selectedCountryId][currentLang];
+      const name = getEntry(selectedCountryId)[currentLang];
       const hintBox = document.getElementById("hint-box");
       const hintText = document.getElementById("hint-text");
       const revealBtn = document.getElementById("btn-reveal-letter");
@@ -1022,17 +1330,18 @@
     }
 
     function selectCountry(id) {
-      if (!COUNTRIES_DB[id]) return;
+      if (!getEntry(id)) return;
       const foundSet = getFoundSet();
       if (foundSet.has(id)) {
-        showToast(`${COUNTRIES_DB[id][currentLang]} ${I18N[currentLang].alreadyFound}`);
+        showToast(`${getEntry(id)[currentLang]} ${I18N[currentLang].alreadyFound}`);
         return;
       }
 
       selectedCountryId = id;
-      d3.selectAll(".country, .country-marker").classed("selected", false);
+      d3.selectAll(ALL_SEL).classed("selected", false);
       d3.select(`#country-${id}`).classed("selected", true);
       d3.select(`#marker-${id}`).classed("selected", true);
+      d3.select(`#sea-${id}`).classed("selected", true);
 
       const panel = document.getElementById("answer-panel");
       panel.classList.remove("hidden");
@@ -1046,7 +1355,7 @@
 
     function closePanel() {
       document.getElementById("answer-panel").classList.add("hidden");
-      d3.selectAll(".country, .country-marker").classed("selected", false);
+      d3.selectAll(ALL_SEL).classed("selected", false);
       selectedCountryId = null;
     }
 
@@ -1061,21 +1370,21 @@
 
       if (!userGuess) return;
 
-      const entry = COUNTRIES_DB[selectedCountryId];
-      const validAnswers = [
-        normalizeText(entry.fr),
-        normalizeText(entry.en),
-        ...(ALIASES[selectedCountryId] || [])
-      ];
+      const entry = getEntry(selectedCountryId);
+      const validAnswers = buildAnswers(selectedCountryId);
 
-      if (validAnswers.includes(userGuess)) {
-        if (!foundByLevel[currentLevel].includes(selectedCountryId)) {
-          foundByLevel[currentLevel].push(selectedCountryId);
+      if (validAnswers.has(userGuess)) {
+        const arr = getFoundArrays()[currentLevel];
+        if (!arr.includes(selectedCountryId)) {
+          arr.push(selectedCountryId);
         }
         d3.select(`#country-${selectedCountryId}`)
           .classed("selected", false)
           .classed("found", true);
         d3.select(`#marker-${selectedCountryId}`)
+          .classed("selected", false)
+          .classed("found", true);
+        d3.select(`#sea-${selectedCountryId}`)
           .classed("selected", false)
           .classed("found", true);
 
@@ -1087,9 +1396,9 @@
           renderCountryList();
         }
 
-        const validIds = new Set(Object.keys(countryCoords));
+        const validIds = new Set(modeIds());
         const foundCount = Array.from(getFoundSet()).filter(id => validIds.has(id)).length;
-        if (totalCountries > 0 && foundCount === totalCountries) {
+        if (modeTotal() > 0 && foundCount === modeTotal()) {
           triggerVictoryAnimation(currentLevel);
         }
       } else {
@@ -1103,9 +1412,11 @@
     }
 
     function updateCounters() {
-      const validIds = new Set(Object.keys(countryCoords));
+      const validIds = new Set(modeIds());
       const found = Array.from(getFoundSet()).filter(id => validIds.has(id)).length;
-      const remaining = Math.max(0, totalCountries - found);
+      const total = modeTotal();
+      const remaining = Math.max(0, total - found);
+      document.getElementById("total-count").textContent = total;
       document.getElementById("found-count").textContent = found;
       document.getElementById("remaining-count").textContent = remaining;
     }
@@ -1155,7 +1466,14 @@
         }
       };
 
-      const cfg = configs[level] || configs[1];
+      const cfg = Object.assign({}, configs[level] || configs[1]);
+      if (currentMode === "seas") {
+        cfg.icon = "🌊";
+        cfg.frTitle = `Mers & océans — Niveau ${level} terminé !`;
+        cfg.enTitle = `Seas & Oceans — Level ${level} Complete!`;
+        cfg.frDesc = "Vous avez trouvé toutes les mers et tous les océans !";
+        cfg.enDesc = "You found every sea and ocean!";
+      }
       document.getElementById("victory-icon").textContent = cfg.icon;
       document.getElementById("victory-title").textContent = currentLang === "fr" ? cfg.frTitle : cfg.enTitle;
       document.getElementById("victory-desc").textContent = currentLang === "fr" ? cfg.frDesc : cfg.enDesc;
@@ -1218,7 +1536,7 @@
       const query = normalizeText(document.getElementById("list-search").value || "");
       const foundSet = getFoundSet();
 
-      const items = Object.entries(COUNTRIES_DB)
+      const items = Object.entries(currentMode === "seas" ? SEAS_DB : COUNTRIES_DB)
         .map(([id, names]) => ({ id, name: names[currentLang] }))
         .filter(item => !query || normalizeText(item.name).includes(query))
         .sort((a, b) => a.name.localeCompare(b.name, currentLang));
@@ -1231,7 +1549,7 @@
           }">
             <span class="truncate">${item.name}</span>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="showRegionHint('${item.id}', event)" class="px-1.5 py-0.5 rounded-lg bg-slate-700/70 hover:bg-blue-600/60 text-xs transition-colors" title="Indice secteur">📍</button>
+              ${currentMode === "seas" ? "" : `<button onclick="showRegionHint('${item.id}', event)" class="px-1.5 py-0.5 rounded-lg bg-slate-700/70 hover:bg-blue-600/60 text-xs transition-colors" title="Indice secteur">📍</button>`}
               ${isFound ? '<span class="text-xs font-semibold text-emerald-400">✓</span>' : ""}
             </div>
           </div>`;
@@ -1308,15 +1626,20 @@
     }
 
     function confirmReset(scope) {
+      const seasMode = currentMode === "seas";
+      const clearReveals = () => {
+        Object.keys(revealedLettersCount).forEach(k => {
+          if (k.startsWith("S-") === seasMode) delete revealedLettersCount[k];
+        });
+      };
+      const arrays = getFoundArrays();
       if (scope === "current") {
-        foundByLevel[currentLevel] = [];
-        if (currentLevel === 1) {
-          revealedLettersCount = {};
-        }
+        arrays[currentLevel] = [];
+        if (currentLevel === 1) clearReveals();
         showToast(I18N[currentLang].resetCurrentDone);
       } else {
-        foundByLevel = { 1: [], 2: [], 3: [], 4: [], 5: [] };
-        revealedLettersCount = {};
+        Object.keys(arrays).forEach(l => { arrays[l] = []; });
+        clearReveals();
         showToast(I18N[currentLang].resetAllDone);
       }
 
@@ -1371,6 +1694,8 @@
         .attr("viewBox", `0 0 ${width} ${height}`);
 
       g = svg.append("g");
+      const gSea = g.append("g").attr("id", "sea-layer");
+      const gLand = g.append("g");
 
       const projection = d3.geoNaturalEarth1()
         .scale(Math.min(width / 5.5, height / 2.8))
@@ -1388,6 +1713,19 @@
 
       svg.call(zoom);
 
+      // Mers & océans (sous les terres)
+      gSea.selectAll("path")
+        .data(buildSeaFeatures())
+        .enter()
+        .append("path")
+        .attr("d", path)
+        .attr("id", d => `sea-${d.id}`)
+        .attr("class", "sea")
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          selectCountry(d.id);
+        });
+
       try {
         const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json");
         const features = topojson.feature(world, world.objects.countries).features
@@ -1403,7 +1741,7 @@
           }
         });
 
-        g.selectAll("path")
+        gLand.selectAll("path.country")
           .data(features)
           .enter()
           .append("path")
@@ -1416,12 +1754,15 @@
           });
 
         // Marqueurs cliquables pour les micro-états, îles et territoires absents ou minuscules
-        const markerIds = Object.keys(FALLBACK_COORDS);
-        markerIds.forEach(id => {
-          countryCoords[id] = FALLBACK_COORDS[id];
+        const featureIds = new Set(features.map(d => d.resolvedId));
+        const BIG_TERRITORIES = new Set(["258", "540", "260", "238"]);
+        Object.keys(FALLBACK_COORDS).forEach(id => {
+          if (!countryCoords[id] || !BIG_TERRITORIES.has(id)) countryCoords[id] = FALLBACK_COORDS[id];
         });
+        const markerIds = Object.keys(FALLBACK_COORDS)
+          .filter(id => !(BIG_TERRITORIES.has(id) && featureIds.has(id)));
 
-        g.selectAll("circle.country-marker")
+        gLand.selectAll("circle.country-marker")
           .data(markerIds)
           .enter()
           .append("circle")
@@ -1438,8 +1779,8 @@
         totalCountries = Object.keys(countryCoords).length;
         document.getElementById("total-count").textContent = totalCountries;
 
-        // Applique le niveau sauvegardé maintenant que la carte existe
-        setLevel(currentLevel);
+        // Applique le mode et le niveau sauvegardés maintenant que la carte existe
+        setMode(currentMode);
         document.getElementById("loading-overlay").classList.add("hidden");
       } catch (err) {
         console.error("Erreur lors du chargement de la carte :", err);
