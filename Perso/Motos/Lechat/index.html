@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Garage Virtuel — Motos Passion</title>
+  <style>
+    /* --- Réinitialisation et variables --- */
+    :root {
+      --bg-color: #121212;
+      --card-bg: #1e1e1e;
+      --accent-color: #e53935;
+      --text-main: #ffffff;
+      --text-muted: #a0a0a0;
+      --border-radius: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    /* --- Hero Section --- */
+    .hero {
+      text-align: center;
+      padding: 3rem 1rem 2rem;
+      background: linear-gradient(180deg, #1f1f1f 0%, var(--bg-color) 100%);
+    }
+    .hero h1 { font-size: 2.5rem; margin-bottom: 0.5rem; }
+    .hero p { color: var(--text-muted); font-size: 1.1rem; }
+
+    /* --- Contrôles --- */
+    .controls-container {
+      max-width: 1200px;
+      margin: 0 auto 2rem;
+      padding: 0 1rem;
+    }
+    .search-and-filters {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    #search-input, #brand-select, #sort-select, .reset-btn {
+      background-color: #1e1e1e;
+      border: 1px solid #333;
+      color: #fff;
+      padding: 0.6rem 1rem;
+      border-radius: var(--border-radius);
+      font-size: 0.95rem;
+    }
+    #search-input { min-width: 280px; }
+    #brand-select, #sort-select { cursor: pointer; }
+
+    .reset-btn {
+      background-color: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .reset-btn:hover {
+      color: var(--text-main);
+      border-color: var(--accent-color);
+      background-color: rgba(229, 57, 53, 0.1);
+    }
+    .reset-btn:focus-visible,
+    .filter-btn:focus-visible,
+    #search-input:focus-visible,
+    #brand-select:focus-visible,
+    #sort-select:focus-visible {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+
+    .stats-bar {
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      background-color: #1e1e1e;
+      padding: 0.75rem 1rem;
+      border-radius: var(--border-radius);
+      border: 1px solid #2a2a2a;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+    .stat-item strong { color: var(--accent-color); }
+
+    /* --- Filtres catégories --- */
+    .filters {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .filter-btn {
+      background-color: #2a2a2a;
+      color: var(--text-main);
+      border: 1px solid #333;
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .filter-btn:hover,
+    .filter-btn.active {
+      background-color: var(--accent-color);
+      border-color: var(--accent-color);
+    }
+
+    /* --- Grille & Cartes --- */
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 1rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      border: 1px solid #2a2a2a;
+      transition: transform 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover { transform: translateY(-4px); }
+    .card.is-hidden { display: none; }
+
+    .card-image {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      background-color: #2a2a2a;
+    }
+    .card-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card-image img[data-error] { visibility: hidden; }
+
+    .badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background-color: var(--accent-color);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .card-content { padding: 1.25rem; }
+    .card-content h2 { font-size: 1.3rem; margin-bottom: 0.25rem; }
+
+    .brand {
+      color: var(--accent-color);
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    .specs {
+      list-style: none;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+      border-top: 1px solid #2a2a2a;
+      border-bottom: 1px solid #2a2a2a;
+      padding: 0.5rem 0;
+      flex-grow: 1;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--text-muted);
+      padding: 3rem 1rem;
+      font-size: 1.05rem;
+    }
+
+    /* --- Pied de page --- */
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      margin-top: 3rem;
+      color: var(--text-muted);
+      border-top: 1px solid #2a2a2a;
+      font-size: 0.85rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <h1>Mon Garage Virtuel</h1>
+    <p>Une collection personnelle des modèles d'exception</p>
+  </header>
+
+  <section class="controls-container">
+    <div class="search-and-filters">
+      <input type="text" id="search-input" placeholder="Rechercher un modèle ou une marque..." aria-label="Rechercher un modèle ou une marque">
+      <select id="brand-select" aria-label="Filtrer par marque"></select>
+      <select id="sort-select" aria-label="Trier">
+        <option value="default">Tri : défaut</option>
+        <option value="power-desc">Puissance décroissante</option>
+        <option value="weight-asc">Poids croissant</option>
+        <option value="ratio-asc">Meilleur rapport poids/puissance</option>
+        <option value="name-asc">Nom (A → Z)</option>
+      </select>
+      <button id="reset-filters-btn" class="reset-btn">Réinitialiser</button>
+    </div>
+
+    <nav class="filters" id="category-filters" aria-label="Filtrer par catégorie"></nav>
+
+    <div class="stats-bar" id="stats-bar"></div>
+  </section>
+
+  <main class="container">
+    <section class="grid" id="moto-grid" aria-live="polite"></section>
+  </main>
+
+  <footer>
+    <p>Fan site créé par un passionné — Hébergé sur Vercel</p>
+  </footer>
+
+  <script>
+    /* ================= DONNÉES =================
+       Toutes les motos et toutes les images d'origine sont conservées ici.
+       "?" est conservé quand une donnée est inconnue. */
+    const MOTOS = [
+      /* --- Sportives --- */
+      { name: "RSV4 1100", brand: "aprilia", year: 2025, category: "sportive",
+        img: "https://wlassets.aprilia.com/wlassets/aprilia/master/Range/RSV4/family_page/2025/wall-image/Aprilia_RSV4_wall-image_1920x1440_2/original/Aprilia_RSV4_wall-image_1920x1440_2.jpg?1743413089290",
+        ch: "220", kw: "161.6", cc: "1099", nm: "127", kg: "204", ratio: "0.92",
+        engine: "4 cylindres en V à 65°", tank: "18 L", seat: "840 mm",
+        length: "2055 mm", width: "735 mm", height: "?", tires: "120/70-17 200/55-17" },
+      { name: "RS 660", brand: "aprilia", year: 2026, category: "sportive",
+        img: "https://wlassets.aprilia.com/wlassets/aprilia/master/Range/RS660/family_page/2025/wall-image/Aprilia_RS660_wall-image_1920x1280_3/original/Aprilia_RS660_wall-image_1920x1280_3.jpg?1749204389057",
+        ch: "105", kw: "77.2", cc: "659", nm: "70", kg: "183", ratio: "1.74",
+        engine: "Bicylindres en ligne à 270°", tank: "15 L", seat: "820 mm",
+        length: "1995 mm", width: "745 mm", height: "?", tires: "120/70-17 180/55-17" },
+      { name: "S1000RR", brand: "bmw", year: 2026, category: "sportive",
+        img: "https://www.motoplanete.com/bmw/galerie/BMW-S-1000-RR-2025/16.webp",
+        ch: "210", kw: "154", cc: "999", nm: "113", kg: "198", ratio: "0.94",
+        engine: "4 cylindres en ligne", tank: "16.5 L", seat: "832 mm",
+        length: "2073 mm", width: "848 mm", height: "1205 mm", tires: "120/70-17 190/55-17" },
+      { name: "M1000RR", brand: "bmw", year: 2026, category: "sportive",
+        img: "https://www.motoplanete.com/bmw/zoom-700px/10904-M-1000-RR-2025-700px.webp",
+        ch: "218", kw: "160", cc: "999", nm: "113", kg: "194", ratio: "0.88",
+        engine: "4 cylindres en ligne", tank: "16.5 L", seat: "865 mm",
+        length: "2085 mm", width: "899 mm", height: "1228 mm", tires: "120/70-17 200/55-17" },
+      { name: "F450RR", brand: "bmw", year: 2026, category: "sportive",
+        img: "https://www.lerepairedesmotards.com/img/technique/fiches/tech-bmw-f-450-rr-rouge_hd.jpg",
+        ch: "47.5", kw: "35", cc: "420", nm: "43", kg: "177", ratio: "3.73",
+        engine: "Bicylindres en ligne", tank: "14 L", seat: "790 mm",
+        length: "2002 mm", width: "770 mm", height: "1135 mm", tires: "110/70-17 150/60-17" },
+      { name: "Panigale V4", brand: "ducati", year: 2025, category: "sportive",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Ducati_Panigale_V4_S_Corse.jpg/1920px-Ducati_Panigale_V4_S_Corse.jpg",
+        ch: "216", kw: "158.9", cc: "1103", nm: "120.9", kg: "191", ratio: "0.88",
+        engine: "4 cylindres en V à 90°", tank: "17 L", seat: "850 mm",
+        length: "?", width: "?", height: "?", tires: "120/70-17 200/60-17" },
+      { name: "Panigale V4R", brand: "ducati", year: 2026, category: "sportive",
+        img: "https://images.ctfassets.net/x7j9qwvpvr5s/6e4HNbLulmoTsXZ6cWBnNh/1bf9d3ef8b3fc220ecab98b22a41a339/2025-09-19_Panigale-V4-R-MY25-360_0019_it-18.png?w=1920&fm=webp&q=95",
+        ch: "218", kw: "160.3", cc: "998", nm: "114.5", kg: "186.5", ratio: "0.85",
+        engine: "4 cylindres en V à 90°", tank: "17 L", seat: "855 mm",
+        length: "?", width: "?", height: "?", tires: "120/70-17 200/60-17" },
+      { name: "Panigale V2", brand: "ducati", year: 2025, category: "sportive",
+        img: "https://images.ctfassets.net/x7j9qwvpvr5s/6EIHECnvJVMWUdHPP9MWqc/4d7c0840fc5253c0a399be0947c9ac9f/Panigale-V2-MY25-360_0019_it.png?w=1920&fm=webp&q=95",
+        ch: "120", kw: "88", cc: "890", nm: "93.3", kg: "179", ratio: "1.49",
+        engine: "Bicylindres en V à 90°", tank: "15 L", seat: "837 mm",
+        length: "2070 mm", width: "745 mm", height: "?", tires: "120/70-17 190/55-17" },
+      { name: "CBR1000RR-R Fireblade SP", brand: "honda", year: 2026, category: "sportive",
+        img: "https://moto.honda.fr/content/dam/central/motorcycles/supersports/cbr1000rr-rr-fireblade-2024/overview/gallery/honda-cbr1000rr-r-gallery-1728x972-desktop1.jpg/jcr:content/renditions/fb_r.jpg",
+        ch: "217", kw: "160", cc: "999.9", nm: "113", kg: "201", ratio: "0.92",
+        engine: "4 cylindres en ligne", tank: "16.5 L", seat: "830 mm",
+        length: "2100 mm", width: "745 mm", height: "1140 mm", tires: "120/70-17 200/55-17" },
+      { name: "CBR600RR", brand: "honda", year: 2026, category: "sportive",
+        img: "https://live.staticflickr.com/65535/53450043610_882af7552e_b.jpg",
+        ch: "121", kw: "89", cc: "599", nm: "63", kg: "193", ratio: "1.59",
+        engine: "4 cylindres en ligne", tank: "18 L", seat: "820 mm",
+        length: "2030 mm", width: "685 mm", height: "1140 mm", tires: "120/70-17 180/55-17" },
+      { name: "Ninja ZX-10RR", brand: "kawasaki", year: 2026, category: "sportive",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/Resource_325568_26ZX1003C_40TGN2DRF3CG_A_v2.jpg/jcr:content/renditions/cq5dam.web.1280.1280.png",
+        ch: "197/207", kw: "145/152.3", cc: "998", nm: "110", kg: "207", ratio: "1.05/1",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "825 mm",
+        length: "2085 mm", width: "750 mm", height: "1180 mm", tires: "120/70-17 190/55-17" },
+      { name: "Ninja ZX-10R", brand: "kawasaki", year: 2026, category: "sportive",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/Resource_324964_26ZX1003A_40TGN1DRF3CG_A.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "196/206", kw: "144/151.2", cc: "998", nm: "110", kg: "209", ratio: "1.06/1.01",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "825 mm",
+        length: "2085 mm", width: "750 mm", height: "1180 mm", tires: "120/70-17 190/55-17" },
+      { name: "Ninja ZX-6R", brand: "kawasaki", year: 2026, category: "sportive",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/resource/nin/Resource_325664_26MY_Ninja_ZX-6R_Performance_GN1_Front.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "124/129", kw: "91/95.2", cc: "636", nm: "69", kg: "198", ratio: "1.53/1.59",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "830 mm",
+        length: "2025 mm", width: "710 mm", height: "1105 mm", tires: "120/70-17 180/55-17" },
+      { name: "GSXR1000R", brand: "suzuki", year: 2026, category: "sportive",
+        img: "https://moto.suzuki.fr/wp-content/uploads/module360/GSX-R1000RRRM6/color1/01.jpg",
+        ch: "195", kw: "?", cc: "999.8", nm: "110", kg: "207", ratio: "1.04",
+        engine: "4 cylindres en ligne", tank: "16 L", seat: "825 mm",
+        length: "2075 mm", width: "705 mm", height: "1145 mm", tires: "120/70-17 190/55-17" },
+      { name: "GSX-10R", brand: "suzuki", year: 2026, category: "sportive",
+        img: "https://moto.suzuki.fr/wp-content/uploads/2026/11/GSX_10R_BL_01-1024x683.jpg.webp",
+        ch: "152", kw: "?", cc: "999", nm: "106", kg: "214", ratio: "1.40",
+        engine: "4 cylindres en ligne", tank: "18 L", seat: "810 mm",
+        length: "2130 mm", width: "740 mm", height: "1175 mm", tires: "120/70-17 190/55-17" },
+      { name: "YZF-R1M", brand: "yamaha", year: 2026, category: "sportive",
+        img: "https://www.yamaha-motor.co.jp/mc/lineup/yzf-r1/img/yzf-r1_color_001_2025_003.jpg",
+        ch: "200", kw: "147", cc: "997", nm: "113", kg: "203", ratio: "1.01",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "860 mm",
+        length: "2055 mm", width: "690 mm", height: "1165 mm", tires: "120/70-17 200/55-17" },
+      { name: "YZF-R1", brand: "yamaha", year: 2026, category: "sportive",
+        img: "https://www.yamaha-motor.co.jp/mc/lineup/yzf-r1/img/yzf-r1_price_2026.jpg",
+        ch: "200", kw: "147", cc: "997", nm: "113", kg: "201", ratio: "1.005",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "855 mm",
+        length: "2055 mm", width: "690 mm", height: "1165 mm", tires: "120/70-17 190/55-17" },
+      { name: "YZF-R9", brand: "yamaha", year: 2025, category: "sportive",
+        img: "https://cdn2.yamaha-motor.eu/prod/product-assets/2026/YZF900R9/2026-Yamaha-YZF900R9-EU-Icon_Blue-360-Degrees-001-03.jpg",
+        ch: "119", kw: "87.5", cc: "890", nm: "93", kg: "195", ratio: "1.63",
+        engine: "3 cylindres en ligne", tank: "14 L", seat: "830 mm",
+        length: "2070 mm", width: "705 mm", height: "1180 mm", tires: "120/70-17 180/55-17" },
+      { name: "YZF-R7", brand: "yamaha", year: 2025, category: "sportive",
+        img: "https://cdn2.yamaha-motor.eu/prod/product-assets/2026/YZF700R7/2026-Yamaha-YZF700R7-EU-Icon_Blue-360-Degrees-001-03.jpg",
+        ch: "73.4", kw: "54", cc: "689", nm: "68", kg: "189", ratio: "2.57",
+        engine: "Bicylindres en ligne", tank: "14 L", seat: "830 mm",
+        length: "2070 mm", width: "725 mm", height: "1160 mm", tires: "120/70-17 180/55-17" },
+
+      /* --- Roadsters --- */
+      { name: "Tuono V4", brand: "aprilia", year: 2026, category: "roadster",
+        img: "https://wlassets.aprilia.com/wlassets/aprilia/master/Range/tuono_v4/family_page/2026/TAB-PDF-Aprilia-Tuono-V4-Factory-900x675-A/original/TAB-PDF-Aprilia-Tuono+V4-Factory-900x675-A.jpg?1773244199119",
+        ch: "180", kw: "132.4", cc: "1099", nm: "121", kg: "211", ratio: "1.17",
+        engine: "4 cylindres en V à 65°", tank: "18 L", seat: "836 mm",
+        length: "2070 mm", width: "810 mm", height: "?", tires: "120/70-17 190/55-17" },
+      { name: "Tuono 660", brand: "aprilia", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/aprilia/zoom-700px/11772-Tuono-660-Factory-2026-700px.webp",
+        ch: "105", kw: "77.2", cc: "659", nm: "70", kg: "181", ratio: "1.72",
+        engine: "Bicylindres en ligne à 270°", tank: "15 L", seat: "820 mm",
+        length: "2000 mm", width: "810 mm", height: "?", tires: "120/70-17 180/55-17" },
+      { name: "R1300R", brand: "bmw", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/bmw/galerie/BMW-R-1300-R/1.webp",
+        ch: "145", kw: "107", cc: "1300", nm: "149", kg: "239", ratio: "1.64",
+        engine: "Boxer bicylindre", tank: "16.5 L", seat: "810 mm",
+        length: "2126 mm", width: "864 mm", height: "1112 mm", tires: "120/70-17 190/55-17" },
+      { name: "M1000R", brand: "bmw", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/bmw/galerie/BMW-M-1000-R-2025/17.webp",
+        ch: "210", kw: "154", cc: "999", nm: "113", kg: "199", ratio: "0.94",
+        engine: "4 cylindres en ligne", tank: "16.5 L", seat: "840 mm",
+        length: "2090 mm", width: "812 mm", height: "1180 mm", tires: "120/70-17 200/55-17" },
+      { name: "S1000R", brand: "bmw", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/bmw/galerie/BMW-S-1000-R-2025/1.webp",
+        ch: "170", kw: "125", cc: "999", nm: "114", kg: "199", ratio: "1.17",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "830 mm",
+        length: "2085 mm", width: "812 mm", height: "1051 mm", tires: "120/70-17 190/55-17" },
+      { name: "Streetfighter V4", brand: "ducati", year: 2026, category: "roadster",
+        img: "https://images.ctfassets.net/x7j9qwvpvr5s/4OASdQa9PjtawSpsRqymat/d79b573bdc4e22dd728fad7e8ef5b7f6/Streetfighter-V4-MY25-360_0019_it.png?w=1920&fm=webp&q=95",
+        ch: "214", kw: "157.4", cc: "1103", nm: "120", kg: "189", ratio: "0.88",
+        engine: "4 cylindres en V à 90°", tank: "16 L", seat: "845 mm",
+        length: "2112 mm", width: "888 mm", height: "1040 mm", tires: "120/70-17 200/60-17" },
+      { name: "Streetfighter V2", brand: "ducati", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/ducati/galerie/Ducati-890-Streetfighter-V2/3.webp",
+        ch: "120", kw: "88", cc: "890", nm: "93.3", kg: "178", ratio: "1.48",
+        engine: "Bicylindres en V à 90°", tank: "15 L", seat: "838 mm",
+        length: "?", width: "?", height: "?", tires: "120/70-17 190/55-17" },
+      { name: "CB1000 Hornet SP", brand: "honda", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/honda/zoom-700px/10883-CB-1000-Hornet-SP-2025-700px.webp",
+        ch: "157", kw: "115.6", cc: "998", nm: "107", kg: "212", ratio: "1.35",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "809 mm",
+        length: "2140 mm", width: "790 mm", height: "1085 mm", tires: "120/70-17 180/55-17" },
+      { name: "CB1000 Hornet", brand: "honda", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/honda/zoom-700px/11943-CB-1000-Hornet-2026-700px.webp",
+        ch: "152", kw: "111.6", cc: "999", nm: "104", kg: "211", ratio: "1.38",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "809 mm",
+        length: "2140 mm", width: "790 mm", height: "1085 mm", tires: "120/70-17 180/55-17" },
+      { name: "CB750 Hornet", brand: "honda", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/honda/galerie/Honda-cb-750-hornet-2025/7.webp",
+        ch: "91.8", kw: "67.5", cc: "755", nm: "75", kg: "192", ratio: "2.09",
+        engine: "Bicylindres en ligne", tank: "15.2 L", seat: "795 mm",
+        length: "2090 mm", width: "780 mm", height: "1085 mm", tires: "120/70-17 160/60-17" },
+      { name: "CB500 Hornet", brand: "honda", year: 2026, category: "roadster",
+        img: "https://live.staticflickr.com/65535/53343201643_5e9649cd91_b.jpg",
+        ch: "47.5", kw: "35", cc: "471", nm: "43", kg: "188", ratio: "3.95",
+        engine: "Bicylindres en ligne", tank: "17.1 L", seat: "785 mm",
+        length: "2080 mm", width: "800 mm", height: "1060 mm", tires: "120/70-17 160/60-17" },
+      { name: "Z1100 SE", brand: "kawasaki", year: 2026, category: "roadster",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/Resource_323134_26ZR1100G_40TBK1DRF3CG_A.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "136", kw: "100", cc: "1099", nm: "113", kg: "221", ratio: "1.62",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "815 mm",
+        length: "2055 mm", width: "825 mm", height: "1085 mm", tires: "120/70-17 190/50-17" },
+      { name: "Z H2 SE", brand: "kawasaki", year: 2025, category: "roadster",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/z/Resource_297942_24MY_Z_H2_SE_GY2_STU.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "200", kw: "147.1", cc: "998", nm: "137", kg: "240", ratio: "1.2",
+        engine: "4 cylindres en ligne", tank: "19 L", seat: "830 mm",
+        length: "2085 mm", width: "815 mm", height: "1130 mm", tires: "120/70-17 190/55-17" },
+      { name: "Z900 SE", brand: "kawasaki", year: 2026, category: "roadster",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/Resource_320211_26ZR900T_40TGY2DRF3CG_A.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "124", kw: "91", cc: "948", nm: "97.4", kg: "214", ratio: "1.72",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "830 mm",
+        length: "2065 mm", width: "830 mm", height: "1110 mm", tires: "120/70-17 180/55-17" },
+      { name: "Z650S", brand: "kawasaki", year: 2027, category: "roadster",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/er/Resource_333931_27_ER650W_44T_WT2_DA_RF_K.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "68", kw: "50.2", cc: "649", nm: "64", kg: "190", ratio: "2.79",
+        engine: "Bicylindres en ligne", tank: "15 L", seat: "805 mm",
+        length: "2055 mm", width: "805 mm", height: "1080 mm", tires: "120/70-17 160/60-17" },
+      { name: "Z500 SE", brand: "kawasaki", year: 2027, category: "roadster",
+        img: "https://www.kawasaki.fr/content/dam/products/pim/studio/er/Resource_330586_27_ER500F_44T_WT1_DA_RF_K.jpg/_jcr_content/renditions/cq5dam.thumbnail.600.600.png",
+        ch: "45", kw: "33.4", cc: "451", nm: "42.6", kg: "168", ratio: "3.73",
+        engine: "Bicylindres en ligne", tank: "14 L", seat: "785 mm",
+        length: "1995 mm", width: "800 mm", height: "1050 mm", tires: "110/70-17 150/60-17" },
+      { name: "GSX-S 1000", brand: "suzuki", year: 2026, category: "roadster",
+        img: "https://www.motoplanete.com/suzuki/zoom-700px/11560-GSX-S1000-2026-700px.webp",
+        ch: "152", kw: "110", cc: "999", nm: "105", kg: "214", ratio: "1.4",
+        engine: "4 cylindres en ligne", tank: "19 L", seat: "810 mm",
+        length: "2115 mm", width: "810 mm", height: "1080 mm", tires: "120/70-17 190/50-17" },
+      { name: "GSX-S 950", brand: "suzuki", year: 2026, category: "roadster",
+        img: "https://live.staticflickr.com/65535/52622550147_6bc13b292e_b.jpg",
+        ch: "95", kw: "70", cc: "999", nm: "94", kg: "214", ratio: "2.25",
+        engine: "4 cylindres en ligne", tank: "19 L", seat: "810 mm",
+        length: "2115 mm", width: "810 mm", height: "1080 mm", tires: "120/70-17 190/50-17" },
+      { name: "Katana", brand: "suzuki", year: 2026, category: "roadster",
+        img: "https://moto.suzuki.fr/wp-content/uploads/module360/KATANA/color1/01.jpg",
+        ch: "152", kw: "110", cc: "999", nm: "105", kg: "215", ratio: "1.41",
+        engine: "4 cylindres en ligne", tank: "12 L", seat: "825 mm",
+        length: "2130 mm", width: "835 mm", height: "1110 mm", tires: "120/70-17 190/50-17" },
+      { name: "MT-10 SP", brand: "yamaha", year: 2025, category: "roadster",
+        img: "https://www.yamaha-motor.co.jp/mc/lineup/mt-10/img/mt-10_color_001_2025_003.jpg",
+        ch: "166", kw: "122", cc: "997", nm: "112", kg: "212", ratio: "1.27",
+        engine: "4 cylindres en ligne", tank: "17 L", seat: "835 mm",
+        length: "2100 mm", width: "800 mm", height: "1165 mm", tires: "120/70-17 190/55-17" },
+      { name: "MT-09 SP", brand: "yamaha", year: 2025, category: "roadster",
+        img: "https://cdn2.yamaha-motor.eu/prod/product-assets/2024/MT09DX/2024-Yamaha-MT09DX-EU-Icon_Performance-360-Degrees-001-03.jpg",
+        ch: "119", kw: "87.5", cc: "890", nm: "93", kg: "194", ratio: "1.63",
+        engine: "3 cylindres en ligne", tank: "14 L", seat: "825 mm",
+        length: "2090 mm", width: "820 mm", height: "1145 mm", tires: "120/70-17 180/55-17" },
+      { name: "MT-07", brand: "yamaha", year: 2025, category: "roadster",
+        img: "https://cdn2.yamaha-motor.eu/prod/product-assets/2025/MT07AS/2025-Yamaha-MT07AS-EU-Ice_Storm-360-Degrees-001-03.jpg",
+        ch: "73.4", kw: "54", cc: "689", nm: "68", kg: "194", ratio: "2.64",
+        engine: "Bicylindres en ligne", tank: "14 L", seat: "805 mm",
+        length: "2065 mm", width: "780 mm", height: "1110 mm", tires: "120/70-17 180/55-17" },
+
+      /* --- Adventure / Trail --- */
+      { name: "Tuareg", brand: "aprilia", year: 2025, category: "adventure",
+        img: "https://wlassets.aprilia.com/wlassets/aprilia/master/Range/Tuareg/family-page/2025/tab/Aprilia_Tuareg_tab_900x675_Coppia_1/original/Aprilia_Tuareg_tab_900x675_Coppia_1.png?1739360450952",
+        ch: "80", kw: "59", cc: "659", nm: "70", kg: "204", ratio: "2.55",
+        engine: "Bicylindres en ligne", tank: "18 L", seat: "860 mm",
+        length: "2065 mm", width: "?", height: "?", tires: "?" },
+      { name: "R1300GS", brand: "bmw", year: 2026, category: "adventure",
+        img: "https://live.staticflickr.com/65535/53227254381_2cbc66fbd3_b.jpg",
+        ch: "145", kw: "107", cc: "1300", nm: "149", kg: "237", ratio: "1.63",
+        engine: "Boxer", tank: "19 L", seat: "850 mm",
+        length: "2212 mm", width: "1000 mm", height: "1406 mm", tires: "120/70-19 170/60-17" },
+      { name: "F900GS", brand: "bmw", year: 2026, category: "adventure",
+        img: "https://live.staticflickr.com/65535/53566248869_e9de8c4169_b.jpg",
+        ch: "105", kw: "77", cc: "895", nm: "93", kg: "219", ratio: "2.08",
+        engine: "Bicylindre en ligne", tank: "14,5 L", seat: "870 mm",
+        length: "2270 mm", width: "943 mm", height: "1393 mm", tires: "90/90-21 150/70-17" },
+      { name: "F800GS", brand: "bmw", year: 2026, category: "adventure",
+        img: "https://www.motoplanete.com/bmw/zoom-700px/10653-F-800-GS-2025-700px.webp",
+        ch: "87", kw: "64", cc: "895", nm: "91", kg: "227", ratio: "2.60",
+        engine: "Bicylindre en ligne", tank: "15 L", seat: "815 mm",
+        length: "2296 mm", width: "910 mm", height: "1225 mm", tires: "110/80-19 150/70-17" },
+      { name: "Multistrada V4", brand: "ducati", year: 2026, category: "adventure",
+        img: "https://live.staticflickr.com/65535/54031018778_41834b4704_b.jpg",
+        ch: "170", kw: "125", cc: "1158", nm: "124", kg: "229", ratio: "1.35",
+        engine: "V4 à 90°", tank: "22 L", seat: "840-860 mm",
+        length: "?", width: "?", height: "?", tires: "120/70-19 170/60-17" },
+      { name: "Multistrada V2", brand: "ducati", year: 2026, category: "adventure",
+        img: "https://www.motoplanete.com/ducati/zoom-700px/11829-Multistrada-V2-890-2026-700px.webp",
+        ch: "115", kw: "85", cc: "890", nm: "92", kg: "199", ratio: "1.73",
+        engine: "V2 à 90°", tank: "19 L", seat: "830-850 mm",
+        length: "?", width: "?", height: "?", tires: "120/70-19 170/60-17" },
+      { name: "DesertX", brand: "ducati", year: 2026, category: "adventure",
+        img: "https://www.motoplanete.com/ducati/zoom-700px/12060-DesertX-890-2026-1000px_px_1000x1000_.webp",
+        ch: "110", kw: "81", cc: "890", nm: "92", kg: "209", ratio: "1.90",
+        engine: "V2 à 90°", tank: "18 L", seat: "880 mm",
+        length: "?", width: "?", height: "?", tires: "90/90-21 150/70-18" },
+      { name: "CRF1100L Africa Twin Adventure Sports", brand: "honda", year: 2027, category: "adventure",
+        img: "https://moto.honda.fr/content/dam/central/motorcycles/adventure/africa-twin-adventure-sports-2024/overview/gallery/honda-africa-twin-adventure-sports-gallery-1728x972-desktop2.jpg/jcr:content/renditions/c2_r.jpg",
+        ch: "119", kw: "87.5", cc: "1131", nm: "119", kg: "245", ratio: "2.05",
+        engine: "Bicylindre en ligne", tank: "24.2 L", seat: "830-850 mm",
+        length: "2310 mm", width: "960 mm", height: "1460-1590 mm", tires: "110/80-19 150/70-18" },
+      { name: "CRF1100L Africa Twin", brand: "honda", year: 2027, category: "adventure",
+        img: "https://moto.honda.fr/content/dam/central/motorcycles/adventure/africa-twin-2024/Overview/gallery/honda-africa-twin-gallery-2-desktop.jpg/jcr:content/renditions/c4_r.jpg",
+        ch: "119", kw: "87.5", cc: "1131", nm: "119", kg: "237", ratio: "1.99",
+        engine: "Bicylindre en ligne", tank: "18.8 L", seat: "850-870 mm",
+        length: "2330 mm", width: "945 mm", height: "1415-1535 mm", tires: "90/90-21 150/70-18" },
+      { name: "CRF1150L Africa Twin Enduro Sports", brand: "honda", year: 2027, category: "adventure",
+        img: "https://moto.honda.fr/motorcycles/variantspecific/assets/bikes/crf1150l_at_dct_l1_2027/crf1150l_at_dct_l1_2027_800.webp",
+        ch: "119", kw: "87.5", cc: "1131", nm: "119", kg: "228", ratio: "1.91",
+        engine: "Bicylindre en ligne", tank: "18.8 L", seat: "870-890 mm",
+        length: "2340 mm", width: "945 mm", height: "1440 mm", tires: "90/90-21 150/70-18" },
+      { name: "XL750 Transalp", brand: "honda", year: 2027, category: "adventure",
+        img: "https://moto.honda.fr/content/dam/central/motorcycles/adventure/xl750-transalp-2026/overview/landscape/carousel-accessories/honda-xl750-transalp-carousel-04-rally-1728x972-desktop.jpg/jcr:content/renditions/c4_r.jpg",
+        ch: "91.8", kw: "67.5", cc: "755", nm: "75", kg: "210", ratio: "2.28",
+        engine: "Bicylindre en ligne à 270°", tank: "16.9 L", seat: "850 mm",
+        length: "2325 mm", width: "838 mm", height: "1455 mm", tires: "90/90-21 150/70-18" }
+    ];
+
+    const CATEGORIES = [
+      { id: "all", label: "Toutes" },
+      { id: "sportive", label: "Sportives" },
+      { id: "roadster", label: "Roadsters" },
+      { id: "adventure", label: "Adventure / Trail" },
+      { id: "sportgt", label: "Sport GT" }
+    ];
+
+    const BRANDS = {
+      aprilia: "Aprilia", bmw: "BMW", ducati: "Ducati", honda: "Honda",
+      kawasaki: "Kawasaki", suzuki: "Suzuki", yamaha: "Yamaha"
+    };
+
+    /* ================= ÉTAT ================= */
+    let activeCategory = "all";
+    let searchTerm = "";
+    let selectedBrand = "all";
+    let sortMode = "default";
+
+    /* ================= UTILITAIRES ================= */
+    const el = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    const escapeHtml = (str) =>
+      String(str).replace(/[&<>"']/g, c =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const firstNumber = (v) => {
+      const n = parseFloat(v);
+      return isNaN(n) ? null : n;
+    };
+
+    /* ================= RENDU DES CONTRÔLES ================= */
+    function buildControls() {
+      const brandSelect = document.getElementById("brand-select");
+      brandSelect.append(new Option("Toutes les marques", "all"));
+      Object.keys(BRANDS).forEach(id => brandSelect.append(new Option(BRANDS[id], id)));
+
+      const nav = document.getElementById("category-filters");
+      CATEGORIES.forEach(cat => {
+        const btn = el("button", "filter-btn" + (cat.id === "all" ? " active" : ""), cat.label);
+        btn.dataset.category = cat.id;
+        btn.addEventListener("click", () => {
+          activeCategory = cat.id;
+          nav.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          filterAndCount();
+        });
+        nav.append(btn);
+      });
+    }
+
+    /* ================= RENDU DES CARTES ================= */
+    function specItem(label, value) {
+      const li = document.createElement("li");
+      li.innerHTML = `<strong>${escapeHtml(label)} :</strong> ${escapeHtml(value)}`;
+      return li;
+    }
+
+    function buildCard(moto) {
+      const card = el("article", "card");
+      card.dataset.id = moto.name;
+      card.dataset.name = moto.name;
+      card.dataset.power = moto.ch;
+      card.dataset.weight = moto.kg;
+      card.dataset.ratio = moto.ratio;
+      card.dataset.category = moto.category;
+      card.dataset.brand = moto.brand;
+
+      const imgWrap = el("div", "card-image");
+      const img = document.createElement("img");
+      img.src = moto.img;
+      img.alt = `${BRANDS[moto.brand]} ${moto.name}`;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.addEventListener("error", () => img.setAttribute("data-error", ""));
+      imgWrap.append(img);
+      imgWrap.append(el("span", "badge", CATEGORIES.find(c => c.id === moto.category)?.label || moto.category));
+
+      const content = el("div", "card-content");
+      content.append(el("h2", "", moto.name));
+      content.append(el("p", "brand", `${BRANDS[moto.brand]} — ${moto.year}`));
+
+      const specs = el("ul", "specs");
+      specs.append(
+        specItem("Puissance", `${moto.ch} ch`),
+        specItem("Puissance", `${moto.kw} kW`),
+        specItem("Cylindrée", `${moto.cc} cc`),
+        specItem("Couple", `${moto.nm} Nm`),
+        specItem("Poids", `${moto.kg} kg`),
+        specItem("Rapport Poids/Puissance", `${moto.ratio} kg/ch`),
+        specItem("Moteur", moto.engine),
+        specItem("Réservoir", moto.tank),
+        specItem("Selle", moto.seat),
+        specItem("Longueur", moto.length),
+        specItem("Largeur", moto.width),
+        specItem("Hauteur", moto.height),
+        specItem("Roue av/ar", moto.tires)
+      );
+
+      content.append(specs);
+      card.append(imgWrap, content);
+      return card;
+    }
+
+    /* ================= FILTRAGE / TRI / COMPTEURS ================= */
+    function filterAndCount() {
+      const grid = document.getElementById("moto-grid");
+      const cards = Array.from(grid.querySelectorAll(".card"));
+
+      const counts = { categories: {}, brands: {} };
+      CATEGORIES.forEach(c => counts.categories[c.id] = 0);
+      Object.keys(BRANDS).forEach(b => counts.brands[b] = 0);
+
+      let visibleTotal = 0;
+      cards.forEach(card => {
+        const category = card.dataset.category || "";
+        const brand = card.dataset.brand || "";
+        const cardText = card.textContent.toLowerCase();
+
+        const matches = searchTerm === "" || cardText.includes(searchTerm);
+        const matchesCategory = activeCategory === "all" || category === activeCategory;
+        const matchesBrand = selectedBrand === "all" || brand === selectedBrand;
+
+        const show = matches && matchesCategory && matchesBrand;
+        card.classList.toggle("is-hidden", !show);
+        if (show) {
+          visibleTotal++;
+          counts.categories[category]++;
+          counts.brands[brand]++;
+        }
+      });
+
+      // Compteurs
+      const statsBar = document.getElementById("stats-bar");
+      statsBar.innerHTML = "";
+      const addStat = (label, value) => {
+        const item = el("div", "stat-item");
+        item.append(el("strong", "", String(value)));
+        item.prepend(` ${label} : `);
+        statsBar.append(item);
+      };
+      addStat("Motos affichées", visibleTotal);
+      CATEGORIES.filter(c => c.id !== "all").forEach(c =>
+        addStat(c.label, counts.categories[c.id] || 0));
+      Object.keys(BRANDS).forEach(b => addStat(BRANDS[b], counts.brands[b] || 0));
+
+      // État vide
+      let empty = grid.querySelector(".empty-state");
+      if (visibleTotal === 0) {
+        if (!empty) {
+          empty = el("div", "empty-state", "Aucune moto ne correspond à votre recherche.");
+          grid.append(empty);
+        }
+      } else if (empty) {
+        empty.remove();
+      }
+    }
+
+    function applySort() {
+      const grid = document.getElementById("moto-grid");
+      const cards = Array.from(grid.querySelectorAll(".card"));
+      const key = { "power-desc": c => firstNumber(c.dataset.power), "weight-asc": c => firstNumber(c.dataset.weight), "ratio-asc": c => firstNumber(c.dataset.ratio), "name-asc": c => c.dataset.name.toLowerCase() };
+
+      if (sortMode === "default") {
+        MOTOS.forEach(m => grid.append(grid.querySelector(`.card[data-id="${CSS.escape(m.name)}"]`)));
+        return;
+      }
+      cards.sort((a, b) => {
+        const ka = key[sortMode](a), kb = key[sortMode](b);
+        if (sortMode === "name-asc") return ka < kb ? -1 : ka > kb ? 1 : 0;
+        return (ka ?? -Infinity) - (kb ?? -Infinity);
+      });
+      cards.forEach(c => grid.append(c));
+    }
+
+    /* ================= INITIALISATION ================= */
+    function init() {
+      buildControls();
+
+      const grid = document.getElementById("moto-grid");
+      MOTOS.forEach(m => grid.append(buildCard(m)));
+
+      const searchInput = document.getElementById("search-input");
+      const brandSelect = document.getElementById("brand-select");
+      const sortSelect = document.getElementById("sort-select");
+      const resetBtn = document.getElementById("reset-filters-btn");
+
+      searchInput.addEventListener("input", () => {
+        searchTerm = searchInput.value.toLowerCase().trim();
+        filterAndCount();
+      });
+      brandSelect.addEventListener("change", () => {
+        selectedBrand = brandSelect.value;
+        filterAndCount();
+      });
+      sortSelect.addEventListener("change", () => {
+        sortMode = sortSelect.value;
+        applySort();
+        filterAndCount();
+      });
+      resetBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        brandSelect.value = "all";
+        sortSelect.value = "default";
+        searchTerm = "";
+        selectedBrand = "all";
+        sortMode = "default";
+        activeCategory = "all";
+        document.querySelectorAll(".filter-btn").forEach(b =>
+          b.classList.toggle("active", b.dataset.category === "all"));
+        applySort();
+        filterAndCount();
+      });
+
+      filterAndCount();
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
