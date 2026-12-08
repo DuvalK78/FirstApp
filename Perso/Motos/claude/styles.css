@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,900&display=swap');
+
 /* --- Variables et réinitialisation --- */
 :root {
   --bg-color: #121212;
@@ -298,4 +300,183 @@ footer {
   .card:hover {
     transform: none;
   }
+}
+
+/* ================================================
+   Thème "Livrée de course"
+   ================================================ */
+:root {
+  --bg-color: #fff6e9;
+  --card-bg: #ffffff;
+  --surface: #eee6da;
+  --border: #17112e;
+  --accent-color: #ff2e63;
+  --accent-text: #c4003f;
+  --text-main: #17112e;
+  --text-muted: #5b5470;
+  --border-radius: 14px;
+  --title-font: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
+  color-scheme: light;
+}
+
+body {
+  background-image: radial-gradient(rgba(23, 17, 46, 0.09) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+:focus-visible { outline: 3px solid var(--text-main); }
+
+/* En-tête */
+.hero {
+  position: relative;
+  padding: 4rem 1rem 5rem;
+  margin-bottom: 1rem;
+  color: #fff;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 60px, rgba(255, 255, 255, 0.09) 60px 90px),
+    linear-gradient(110deg, #5b16d0 0%, #e0115f 55%, #ff7a00 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
+}
+
+/* Drapeau à damier */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: conic-gradient(#17112e 25%, #fff 0 50%, #17112e 0 75%, #fff 0) 0 0 / 16px 16px;
+}
+
+.hero h1 {
+  font-family: var(--title-font);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(2.8rem, 10vw, 6rem);
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 4px 4px 0 #17112e;
+}
+
+.hero p {
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(23, 17, 46, 0.6);
+}
+
+/* Commandes */
+#search-input, #brand-select, #sort-select, .reset-btn, .filter-btn {
+  background-color: #fff;
+  color: var(--text-main);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+  font-weight: 600;
+}
+
+.reset-btn { background-color: #ffd000; }
+.reset-btn:hover { background-color: #ffe466; border-color: var(--border); color: var(--text-main); }
+
+.filter-btn:hover { background-color: #ffd000; border-color: var(--border); }
+.filter-btn.active {
+  background-color: var(--text-main);
+  border-color: var(--text-main);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--accent-color);
+}
+
+.stat-item {
+  background-color: var(--text-main);
+  border-color: var(--text-main);
+  color: #fff;
+}
+.stat-item strong { color: #ffd000; }
+
+/* Cartes : une couleur par marque */
+.card { --brand: var(--accent-color); --on-brand: #fff; }
+.card[data-brand="aprilia"]  { --brand: #7b1fd1; }
+.card[data-brand="bmw"]      { --brand: #0066d6; }
+.card[data-brand="ducati"]   { --brand: #d5001c; }
+.card[data-brand="honda"]    { --brand: #ff6a00; --on-brand: #17112e; }
+.card[data-brand="kawasaki"] { --brand: #5ddb1e; --on-brand: #17112e; }
+.card[data-brand="suzuki"]   { --brand: #00c2e8; --on-brand: #17112e; }
+.card[data-brand="yamaha"]   { --brand: #1d2a9e; }
+
+.card {
+  border: 3px solid var(--border);
+  box-shadow: 7px 7px 0 var(--brand);
+}
+
+.card:hover {
+  transform: translate(-3px, -6px);
+  border-color: var(--border);
+  box-shadow: 12px 14px 0 var(--brand);
+}
+
+.card-image {
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--brand), #17112e);
+}
+.card-image img { transition: transform 0.4s; }
+.card:hover .card-image img { transform: scale(1.07); }
+.card-image.image-error::after { color: #fff; }
+
+.badge {
+  background-color: #ffd000;
+  color: #17112e;
+  border: 2px solid #17112e;
+  transform: skewX(-8deg);
+}
+
+.card-content { padding: 0 1.25rem 1.25rem; }
+
+.card-content h2 {
+  margin: 0 -1.25rem;
+  padding: 0.8rem 1.25rem 0;
+  background-color: var(--brand);
+  color: var(--on-brand);
+  font-family: var(--title-font);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.brand {
+  margin: 0 -1.25rem 0.75rem;
+  padding: 0 1.25rem 0.7rem;
+  background-color: var(--brand);
+  color: var(--on-brand);
+}
+
+.specs { border-top: 0; }
+
+/* Puissance en chevaux mise en avant */
+.specs li:first-child {
+  align-items: center;
+  font-family: var(--title-font);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2rem;
+  border-bottom: 3px solid var(--brand);
+}
+.specs li:first-child strong {
+  font-family: system-ui, sans-serif;
+  font-style: normal;
+  font-size: 0.85rem;
+}
+
+.description { color: var(--text-muted); }
+
+footer {
+  background-color: var(--text-main);
+  color: #fff;
+  border-top: 8px solid var(--accent-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover, .card:hover .card-image img { transform: none; }
+}
+
+@media (min-width: 601px) {
+  #search-input { flex-basis: 360px; }
 }
