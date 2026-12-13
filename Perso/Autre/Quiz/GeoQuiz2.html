@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GéoQuiz — Capitales du Monde</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      overflow: hidden;
+      user-select: none;
+    }
+    .is-hidden { display: none !important; }
+
+    #map-container {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      background: radial-gradient(circle at center, #13203b 0%, #090e1a 100%);
+    }
+    #map-container:active { cursor: grabbing; }
+
+    /* Pays */
+    .country {
+      fill: #1e293b;
+      stroke: #334155;
+      stroke-width: 0.4px;
+      vector-effect: non-scaling-stroke;
+      transition: fill 0.2s ease, stroke 0.2s ease;
+    }
+    .country.nodata { pointer-events: none; }
+    .sub-pc .country.clickable { cursor: pointer; }
+    .sub-pc .country.clickable:hover { fill: #3b82f6; stroke: #93c5fd; stroke-width: 0.7px; }
+    .country.found { fill: #10b981; stroke: #6ee7b7; stroke-width: 0.6px; }
+    .country.selected { fill: #f59e0b; stroke: #fde68a; stroke-width: 1px; }
+    /* Sens « capitale → pays » : on clique sur les points, pas sur les pays */
+    .sub-cp .country { pointer-events: none; }
+
+    /* Capitales (points) */
+    .cap-g .dot {
+      fill: #e2e8f0;
+      stroke: #0b1120;
+      stroke-width: 0.7px;
+      vector-effect: non-scaling-stroke;
+      transition: fill 0.2s ease;
+    }
+    .cap-g .hit { fill: transparent; cursor: pointer; }
+    .cap-g:hover .dot { fill: #60a5fa; }
+    .cap-g.tiny .dot { fill: #94a3b8; }
+    .cap-g.found .dot { fill: #10b981; }
+    .cap-g.selected .dot { fill: #f59e0b; }
+    /* Pays → capitale : seuls les micro-États (trop petits pour être cliqués) ont un point actif */
+    .sub-pc .cap-g:not(.tiny):not(.found) { display: none; }
+    .sub-pc .cap-g:not(.tiny) { pointer-events: none; }
+
+    .cap-label {
+      fill: #f1f5f9;
+      font-weight: 600;
+      paint-order: stroke;
+      stroke: #0b1120;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+  <!-- Barre supérieure -->
+  <header class="z-20 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 text-lg">★</div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight" id="ui-title">GéoQuiz Capitales</h1>
+        <p id="ui-subtitle" class="text-[11px] text-slate-400 hidden sm:block"></p>
+      </div>
+    </div>
+
+    <!-- Sens de jeu -->
+    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70" role="group">
+      <button id="sub-pc" onclick="setSub('pc')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap"></button>
+      <button id="sub-cp" onclick="setSub('cp')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap"></button>
+    </div>
+
+    <!-- Niveaux -->
+    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70 overflow-x-auto max-w-full" role="group">
+      <button id="btn-lvl-1" onclick="setLevel(1)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap"></button>
+      <button id="btn-lvl-2" onclick="setLevel(2)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap"></button>
+      <button id="btn-lvl-3" onclick="setLevel(3)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap"></button>
+      <button id="btn-lvl-4" onclick="setLevel(4)" class="lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap"></button>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center bg-slate-800/90 border border-slate-700 rounded-xl p-0.5">
+        <button id="lang-fr" onclick="setLang('fr')" class="px-2 py-1 rounded-lg text-xs font-semibold transition-all">FR</button>
+        <button id="lang-en" onclick="setLang('en')" class="px-2 py-1 rounded-lg text-xs font-semibold transition-all">EN</button>
+      </div>
+      <button onclick="toggleList()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95">
+        ☰ <span id="ui-list-btn"></span>
+      </button>
+      <button onclick="toggleRules()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95">
+        ? <span id="ui-rules-btn"></span>
+      </button>
+      <button onclick="openReset()" class="flex items-center gap-1.5 bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95">
+        ↻ <span id="ui-reset-btn" class="hidden sm:inline"></span>
+      </button>
+      <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
+        <span id="ui-found-label" class="text-xs text-slate-400"></span>
+        <span id="found-count" class="text-sm font-bold text-emerald-400">0</span>
+        <span class="text-slate-600">/</span>
+        <span id="total-count" class="text-sm font-semibold text-slate-300">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative flex-1 w-full overflow-hidden">
+    <div id="loading-overlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-sm">
+      <div class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p id="ui-loading" class="text-sm text-slate-300 font-medium"></p>
+    </div>
+
+    <div id="map-container" class="w-full h-full"></div>
+
+    <canvas id="celebration-canvas" class="pointer-events-none fixed inset-0 z-40 is-hidden"></canvas>
+
+    <!-- Victoire -->
+    <div id="victory-modal" class="is-hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+      <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+        <div id="victory-icon" class="text-5xl mb-3">🏆</div>
+        <h3 id="victory-title" class="text-xl font-extrabold text-white mb-2"></h3>
+        <p id="victory-desc" class="text-sm text-slate-300 mb-5"></p>
+        <button onclick="closeVictory()" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95">OK</button>
+      </div>
+    </div>
+
+    <!-- Panneau de réponse -->
+    <div id="answer-panel" class="is-hidden absolute bottom-5 left-5 z-20 w-[calc(100%-2.5rem)] max-w-sm bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span id="ui-selected-label" class="text-xs font-semibold uppercase tracking-wider text-amber-400"></span>
+        <button onclick="closePanel()" class="text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-slate-800 transition-colors" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="mb-3 bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-2.5 flex items-center gap-3">
+        <img id="flag-img" src="" alt="" class="is-hidden h-9 w-auto rounded shadow shrink-0" />
+        <p id="prompt-name" class="text-lg font-extrabold text-white leading-tight break-words"></p>
+      </div>
+
+      <div id="hint-box" class="mb-3 bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <span id="ui-hint-label" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5"></span>
+          <p id="hint-text" class="text-sm sm:text-base font-mono font-bold text-blue-300 tracking-wider whitespace-pre-wrap break-words"></p>
+        </div>
+        <button id="btn-reveal" onclick="revealNext()" class="is-hidden shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 text-xs font-semibold transition-all active:scale-95"></button>
+      </div>
+
+      <form onsubmit="checkAnswer(event)" class="flex gap-2">
+        <input id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 focus:border-blue-500 focus:outline-none rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500" />
+        <button id="ui-verify-btn" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95 shrink-0"></button>
+      </form>
+      <p id="feedback-msg" class="mt-2 text-xs font-medium min-h-[1rem]"></p>
+    </div>
+
+    <!-- Liste -->
+    <div id="list-modal" class="is-hidden fixed top-20 right-3 bottom-40 w-[calc(100%-1.5rem)] sm:w-80 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="ui-list-title" class="text-sm font-bold text-white"></h3>
+          <p id="ui-list-sub" class="text-[11px] text-slate-400"></p>
+        </div>
+        <button onclick="toggleList()" class="text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-slate-800 transition-colors" aria-label="Fermer">✕</button>
+      </div>
+      <div class="p-2.5 border-b border-slate-800">
+        <input id="list-search" type="text" oninput="renderList()" class="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:outline-none rounded-xl px-3 py-1.5 text-sm text-white placeholder-slate-500" />
+      </div>
+      <div id="list-container" class="flex-1 overflow-y-auto p-2.5 space-y-1.5 text-sm"></div>
+    </div>
+
+    <!-- Règles -->
+    <div id="rules-modal" class="is-hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+      <div class="w-full max-w-lg max-h-[85vh] bg-slate-900 border border-slate-700 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+          <h3 id="ui-rules-title" class="text-base font-bold text-white"></h3>
+          <button onclick="toggleRules()" class="text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-slate-800 transition-colors" aria-label="Fermer">✕</button>
+        </div>
+        <div id="rules-content" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-sm text-slate-300"></div>
+        <div class="p-4 border-t border-slate-800 flex justify-end">
+          <button id="ui-rules-close" onclick="toggleRules()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all active:scale-95"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Réinitialisation -->
+    <div id="reset-modal" class="is-hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+      <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl">
+        <h3 id="ui-reset-title" class="text-base font-bold text-white mb-1"></h3>
+        <p id="ui-reset-desc" class="text-xs text-slate-400 mb-4"></p>
+        <div class="flex flex-col gap-2">
+          <button id="ui-reset-level" onclick="confirmReset('level')" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold transition-all active:scale-95"></button>
+          <button id="ui-reset-sub" onclick="confirmReset('sub')" class="w-full py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-semibold transition-all active:scale-95"></button>
+          <button id="ui-reset-all" onclick="confirmReset('all')" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition-all active:scale-95"></button>
+          <button id="ui-reset-cancel" onclick="closeReset()" class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition-all"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-[90vw] text-center">
+      <span id="toast-text"></span>
+    </div>
+
+    <!-- Zoom -->
+    <div class="absolute bottom-5 right-5 z-20 flex flex-col gap-2">
+      <button onclick="zoomBy(1.5)" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95 text-xl" aria-label="Zoom +">+</button>
+      <button onclick="zoomBy(0.67)" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95 text-xl" aria-label="Zoom -">−</button>
+      <button onclick="resetZoom()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95" aria-label="Reset">↻</button>
+    </div>
+  </main>
+
+  <script>
+    // [id ISO numérique, pays FR, pays EN, capitale FR, capitale EN, longitude, latitude, alias capitale, code drapeau]
+    const DATA = [["004","Afghanistan","Afghanistan","Kaboul","Kabul",69.17,34.53,[],"af"],["008","Albanie","Albania","Tirana","Tirana",19.82,41.33,[],"al"],["012","Algérie","Algeria","Alger","Algiers",3.06,36.75,[],"dz"],["020","Andorre","Andorra","Andorre-la-Vieille","Andorra la Vella",1.52,42.51,["andorre"],"ad"],["024","Angola","Angola","Luanda","Luanda",13.23,-8.84,[],"ao"],["028","Antigua-et-Barbuda","Antigua and Barbuda","Saint John's","St. John's",-61.85,17.12,["saint johns","st johns"],"ag"],["031","Azerbaïdjan","Azerbaijan","Bakou","Baku",49.87,40.41,[],"az"],["032","Argentine","Argentina","Buenos Aires","Buenos Aires",-58.38,-34.6,[],"ar"],["036","Australie","Australia","Canberra","Canberra",149.13,-35.28,[],"au"],["040","Autriche","Austria","Vienne","Vienna",16.37,48.21,["wien"],"at"],["044","Bahamas","Bahamas","Nassau","Nassau",-77.35,25.05,[],"bs"],["048","Bahreïn","Bahrain","Manama","Manama",50.58,26.23,[],"bh"],["050","Bangladesh","Bangladesh","Dacca","Dhaka",90.41,23.81,["dacca","dhaka"],"bd"],["051","Arménie","Armenia","Erevan","Yerevan",44.51,40.18,["yerevan"],"am"],["052","Barbade","Barbados","Bridgetown","Bridgetown",-59.62,13.1,[],"bb"],["056","Belgique","Belgium","Bruxelles","Brussels",4.35,50.85,["brussel"],"be"],["064","Bhoutan","Bhutan","Thimphou","Thimphu",89.64,27.47,["thimphu"],"bt"],["068","Bolivie","Bolivia","Sucre","Sucre",-65.26,-19.03,["la paz"],"bo"],["070","Bosnie-Herzégovine","Bosnia and Herzegovina","Sarajevo","Sarajevo",18.41,43.86,[],"ba"],["072","Botswana","Botswana","Gaborone","Gaborone",25.91,-24.65,[],"bw"],["076","Brésil","Brazil","Brasilia","Brasília",-47.93,-15.78,[],"br"],["084","Belize","Belize","Belmopan","Belmopan",-88.77,17.25,[],"bz"],["090","Îles Salomon","Solomon Islands","Honiara","Honiara",159.95,-9.43,[],"sb"],["096","Brunei","Brunei","Bandar Seri Begawan","Bandar Seri Begawan",114.94,4.89,[],"bn"],["100","Bulgarie","Bulgaria","Sofia","Sofia",23.32,42.7,[],"bg"],["104","Birmanie","Myanmar","Naypyidaw","Naypyidaw",96.08,19.76,["nay pyi taw","naypyitaw"],"mm"],["108","Burundi","Burundi","Gitega","Gitega",29.92,-3.43,["bujumbura"],"bi"],["112","Biélorussie","Belarus","Minsk","Minsk",27.57,53.9,[],"by"],["116","Cambodge","Cambodia","Phnom Penh","Phnom Penh",104.92,11.56,[],"kh"],["120","Cameroun","Cameroon","Yaoundé","Yaoundé",11.52,3.87,[],"cm"],["124","Canada","Canada","Ottawa","Ottawa",-75.7,45.42,[],"ca"],["132","Cap-Vert","Cape Verde","Praia","Praia",-23.51,14.93,[],"cv"],["140","République centrafricaine","Central African Republic","Bangui","Bangui",18.56,4.36,[],"cf"],["144","Sri Lanka","Sri Lanka","Sri Jayawardenepura Kotte","Sri Jayawardenepura Kotte",79.92,6.89,["colombo","kotte"],"lk"],["148","Tchad","Chad","N'Djamena","N'Djamena",15.05,12.13,["ndjamena"],"td"],["152","Chili","Chile","Santiago","Santiago",-70.65,-33.45,["santiago du chili"],"cl"],["156","Chine","China","Pékin","Beijing",116.41,39.9,["pekin","peking"],"cn"],["158","Taïwan","Taiwan","Taipei","Taipei",121.56,25.03,[],"tw"],["170","Colombie","Colombia","Bogota","Bogotá",-74.07,4.71,[],"co"],["174","Comores","Comoros","Moroni","Moroni",43.26,-11.7,[],"km"],["178","République du Congo","Republic of the Congo","Brazzaville","Brazzaville",15.28,-4.27,[],"cg"],["180","République démocratique du Congo","Democratic Republic of the Congo","Kinshasa","Kinshasa",15.31,-4.32,[],"cd"],["188","Costa Rica","Costa Rica","San José","San José",-84.08,9.93,["san jose du costa rica"],"cr"],["191","Croatie","Croatia","Zagreb","Zagreb",15.98,45.81,[],"hr"],["192","Cuba","Cuba","La Havane","Havana",-82.37,23.11,["havane","la habana","habana"],"cu"],["196","Chypre","Cyprus","Nicosie","Nicosia",33.38,35.19,["lefkosia"],"cy"],["203","Tchéquie","Czechia","Prague","Prague",14.42,50.09,["praha"],"cz"],["204","Bénin","Benin","Porto-Novo","Porto-Novo",2.63,6.5,["cotonou"],"bj"],["208","Danemark","Denmark","Copenhague","Copenhagen",12.57,55.68,["kobenhavn"],"dk"],["212","Dominique","Dominica","Roseau","Roseau",-61.39,15.3,[],"dm"],["214","République dominicaine","Dominican Republic","Saint-Domingue","Santo Domingo",-69.93,18.49,[],"do"],["218","Équateur","Ecuador","Quito","Quito",-78.47,-0.18,[],"ec"],["222","Salvador","El Salvador","San Salvador","San Salvador",-89.22,13.69,[],"sv"],["226","Guinée équatoriale","Equatorial Guinea","Malabo","Malabo",8.78,3.75,["ciudad de la paz"],"gq"],["231","Éthiopie","Ethiopia","Addis-Abeba","Addis Ababa",38.75,9.03,["addis abeba"],"et"],["232","Érythrée","Eritrea","Asmara","Asmara",38.93,15.32,[],"er"],["233","Estonie","Estonia","Tallinn","Tallinn",24.75,59.44,[],"ee"],["242","Fidji","Fiji","Suva","Suva",178.44,-18.14,[],"fj"],["246","Finlande","Finland","Helsinki","Helsinki",24.94,60.17,[],"fi"],["250","France","France","Paris","Paris",2.35,48.86,[],"fr"],["262","Djibouti","Djibouti","Djibouti","Djibouti",43.15,11.59,[],"dj"],["266","Gabon","Gabon","Libreville","Libreville",9.45,0.39,[],"ga"],["268","Géorgie","Georgia","Tbilissi","Tbilisi",44.8,41.72,[],"ge"],["270","Gambie","Gambia","Banjul","Banjul",-16.58,13.45,[],"gm"],["276","Allemagne","Germany","Berlin","Berlin",13.4,52.52,[],"de"],["288","Ghana","Ghana","Accra","Accra",-0.19,5.6,[],"gh"],["296","Kiribati","Kiribati","Tarawa-Sud","South Tarawa",173.02,1.33,["tarawa"],"ki"],["300","Grèce","Greece","Athènes","Athens",23.73,37.98,["athenes"],"gr"],["308","Grenade","Grenada","Saint-Georges","St. George's",-61.75,12.05,["saint george's","st georges"],"gd"],["320","Guatemala","Guatemala","Guatemala","Guatemala City",-90.51,14.63,["guatemala city","ciudad de guatemala"],"gt"],["324","Guinée","Guinea","Conakry","Conakry",-13.68,9.64,[],"gn"],["328","Guyana","Guyana","Georgetown","Georgetown",-58.16,6.8,[],"gy"],["332","Haïti","Haiti","Port-au-Prince","Port-au-Prince",-72.34,18.54,[],"ht"],["336","Vatican","Vatican City","Vatican","Vatican City",12.45,41.9,["cite du vatican","ville du vatican"],"va"],["340","Honduras","Honduras","Tégucigalpa","Tegucigalpa",-87.19,14.07,[],"hn"],["348","Hongrie","Hungary","Budapest","Budapest",19.04,47.5,[],"hu"],["352","Islande","Iceland","Reykjavik","Reykjavik",-21.94,64.15,["reykjavik"],"is"],["356","Inde","India","New Delhi","New Delhi",77.21,28.61,["delhi","nouvelle delhi"],"in"],["360","Indonésie","Indonesia","Jakarta","Jakarta",106.85,-6.21,["nusantara"],"id"],["364","Iran","Iran","Téhéran","Tehran",51.39,35.69,["teheran"],"ir"],["368","Irak","Iraq","Bagdad","Baghdad",44.37,33.31,[],"iq"],["372","Irlande","Ireland","Dublin","Dublin",-6.26,53.35,[],"ie"],["376","Israël","Israel","Jérusalem","Jerusalem",35.21,31.77,[],"il"],["380","Italie","Italy","Rome","Rome",12.5,41.9,["roma"],"it"],["383","Kosovo","Kosovo","Pristina","Pristina",21.17,42.67,["prishtina","pristina"],"xk"],["384","Côte d'Ivoire","Ivory Coast","Yamoussoukro","Yamoussoukro",-5.28,6.82,["abidjan"],"ci"],["388","Jamaïque","Jamaica","Kingston","Kingston",-76.79,17.97,[],"jm"],["392","Japon","Japan","Tokyo","Tokyo",139.69,35.69,[],"jp"],["398","Kazakhstan","Kazakhstan","Astana","Astana",71.43,51.17,["nur sultan","noursoultan"],"kz"],["400","Jordanie","Jordan","Amman","Amman",35.93,31.95,[],"jo"],["404","Kenya","Kenya","Nairobi","Nairobi",36.82,-1.29,[],"ke"],["408","Corée du Nord","North Korea","Pyongyang","Pyongyang",125.75,39.04,[],"kp"],["410","Corée du Sud","South Korea","Séoul","Seoul",126.98,37.57,[],"kr"],["414","Koweït","Kuwait","Koweït","Kuwait City",47.98,29.38,["koweit","kuwait","koweit city","koweit ville"],"kw"],["417","Kirghizistan","Kyrgyzstan","Bichkek","Bishkek",74.59,42.87,[],"kg"],["418","Laos","Laos","Vientiane","Vientiane",102.63,17.97,[],"la"],["422","Liban","Lebanon","Beyrouth","Beirut",35.5,33.89,[],"lb"],["426","Lesotho","Lesotho","Maseru","Maseru",27.48,-29.31,[],"ls"],["428","Lettonie","Latvia","Riga","Riga",24.11,56.95,[],"lv"],["430","Liberia","Liberia","Monrovia","Monrovia",-10.8,6.3,[],"lr"],["434","Libye","Libya","Tripoli","Tripoli",13.19,32.89,[],"ly"],["438","Liechtenstein","Liechtenstein","Vaduz","Vaduz",9.52,47.14,[],"li"],["440","Lituanie","Lithuania","Vilnius","Vilnius",25.28,54.69,[],"lt"],["442","Luxembourg","Luxembourg","Luxembourg","Luxembourg",6.13,49.61,["luxembourg ville","luxembourg city"],"lu"],["450","Madagascar","Madagascar","Antananarivo","Antananarivo",47.52,-18.88,["tananarive"],"mg"],["454","Malawi","Malawi","Lilongwe","Lilongwe",33.79,-13.96,[],"mw"],["458","Malaisie","Malaysia","Kuala Lumpur","Kuala Lumpur",101.69,3.14,[],"my"],["462","Maldives","Maldives","Malé","Malé",73.51,4.18,["male"],"mv"],["466","Mali","Mali","Bamako","Bamako",-8,12.64,[],"ml"],["470","Malte","Malta","La Valette","Valletta",14.51,35.9,["valette"],"mt"],["478","Mauritanie","Mauritania","Nouakchott","Nouakchott",-15.98,18.08,[],"mr"],["480","Maurice","Mauritius","Port-Louis","Port Louis",57.5,-20.16,[],"mu"],["484","Mexique","Mexico","Mexico","Mexico City",-99.13,19.43,["mexico city","ciudad de mexico","mexico ville"],"mx"],["492","Monaco","Monaco","Monaco","Monaco",7.42,43.74,["monaco ville"],"mc"],["496","Mongolie","Mongolia","Oulan-Bator","Ulaanbaatar",106.92,47.89,["ulan bator","oulan bator","ulaan baatar"],"mn"],["498","Moldavie","Moldova","Chișinău","Chișinău",28.86,47.01,["chisinau","kichinev"],"md"],["499","Monténégro","Montenegro","Podgorica","Podgorica",19.26,42.44,[],"me"],["504","Maroc","Morocco","Rabat","Rabat",-6.84,34.02,[],"ma"],["508","Mozambique","Mozambique","Maputo","Maputo",32.57,-25.97,[],"mz"],["512","Oman","Oman","Mascate","Muscat",58.41,23.59,["masqat"],"om"],["516","Namibie","Namibia","Windhoek","Windhoek",17.08,-22.56,[],"na"],["520","Nauru","Nauru","Yaren","Yaren",166.92,-0.55,[],"nr"],["524","Népal","Nepal","Katmandou","Kathmandu",85.32,27.72,["katmandu"],"np"],["528","Pays-Bas","Netherlands","Amsterdam","Amsterdam",4.9,52.37,[],"nl"],["554","Nouvelle-Zélande","New Zealand","Wellington","Wellington",174.78,-41.29,[],"nz"],["558","Nicaragua","Nicaragua","Managua","Managua",-86.25,12.13,[],"ni"],["562","Niger","Niger","Niamey","Niamey",2.11,13.51,[],"ne"],["566","Nigeria","Nigeria","Abuja","Abuja",7.49,9.08,[],"ng"],["578","Norvège","Norway","Oslo","Oslo",10.75,59.91,[],"no"],["583","Micronésie","Micronesia","Palikir","Palikir",158.16,6.92,[],"fm"],["584","Îles Marshall","Marshall Islands","Majuro","Majuro",171.38,7.09,[],"mh"],["585","Palaos","Palau","Ngerulmud","Ngerulmud",134.62,7.5,["melekeok"],"pw"],["586","Pakistan","Pakistan","Islamabad","Islamabad",73.05,33.68,[],"pk"],["591","Panama","Panama","Panama","Panama City",-79.52,8.98,["panama city","panama ville","ciudad de panama"],"pa"],["598","Papouasie-Nouvelle-Guinée","Papua New Guinea","Port Moresby","Port Moresby",147.18,-9.44,[],"pg"],["600","Paraguay","Paraguay","Asunción","Asunción",-57.58,-25.26,["asuncion"],"py"],["604","Pérou","Peru","Lima","Lima",-77.04,-12.05,[],"pe"],["608","Philippines","Philippines","Manille","Manila",120.98,14.6,[],"ph"],["616","Pologne","Poland","Varsovie","Warsaw",21.01,52.23,["warszawa"],"pl"],["620","Portugal","Portugal","Lisbonne","Lisbon",-9.14,38.72,["lisboa"],"pt"],["624","Guinée-Bissau","Guinea-Bissau","Bissau","Bissau",-15.6,11.86,[],"gw"],["626","Timor oriental","Timor-Leste","Dili","Dili",125.57,-8.56,[],"tl"],["634","Qatar","Qatar","Doha","Doha",51.53,25.29,[],"qa"],["642","Roumanie","Romania","Bucarest","Bucharest",26.1,44.43,["bucuresti"],"ro"],["643","Russie","Russia","Moscou","Moscow",37.62,55.76,["moskva"],"ru"],["646","Rwanda","Rwanda","Kigali","Kigali",30.06,-1.95,[],"rw"],["659","Saint-Christophe-et-Niévès","Saint Kitts and Nevis","Basseterre","Basseterre",-62.72,17.3,[],"kn"],["662","Sainte-Lucie","Saint Lucia","Castries","Castries",-60.99,14.01,[],"lc"],["670","Saint-Vincent-et-les-Grenadines","Saint Vincent and the Grenadines","Kingstown","Kingstown",-61.22,13.16,[],"vc"],["674","Saint-Marin","San Marino","Saint-Marin","San Marino",12.45,43.94,["saint marin","san marino","ville de saint marin"],"sm"],["678","Sao Tomé-et-Principe","Sao Tome and Principe","São Tomé","São Tomé",6.73,0.34,["sao tome"],"st"],["682","Arabie saoudite","Saudi Arabia","Riyad","Riyadh",46.72,24.71,["riyadh"],"sa"],["686","Sénégal","Senegal","Dakar","Dakar",-17.47,14.69,[],"sn"],["688","Serbie","Serbia","Belgrade","Belgrade",20.46,44.79,["beograd"],"rs"],["690","Seychelles","Seychelles","Victoria","Victoria",55.45,-4.62,[],"sc"],["694","Sierra Leone","Sierra Leone","Freetown","Freetown",-13.23,8.48,[],"sl"],["702","Singapour","Singapore","Singapour","Singapore",103.82,1.35,["singapore"],"sg"],["703","Slovaquie","Slovakia","Bratislava","Bratislava",17.11,48.15,[],"sk"],["705","Slovénie","Slovenia","Ljubljana","Ljubljana",14.51,46.06,[],"si"],["706","Somalie","Somalia","Mogadiscio","Mogadishu",45.34,2.05,[],"so"],["710","Afrique du Sud","South Africa","Pretoria","Pretoria",28.19,-25.75,["le cap","cape town","bloemfontein","tshwane"],"za"],["716","Zimbabwe","Zimbabwe","Harare","Harare",31.05,-17.83,[],"zw"],["724","Espagne","Spain","Madrid","Madrid",-3.7,40.42,[],"es"],["728","Soudan du Sud","South Sudan","Djouba","Juba",31.58,4.85,["juba"],"ss"],["729","Soudan","Sudan","Khartoum","Khartoum",32.56,15.5,[],"sd"],["740","Suriname","Suriname","Paramaribo","Paramaribo",-55.2,5.85,[],"sr"],["748","Eswatini","Eswatini","Mbabane","Mbabane",31.13,-26.31,["lobamba"],"sz"],["752","Suède","Sweden","Stockholm","Stockholm",18.07,59.33,[],"se"],["756","Suisse","Switzerland","Berne","Bern",7.45,46.95,["bern"],"ch"],["760","Syrie","Syria","Damas","Damascus",36.29,33.51,[],"sy"],["762","Tadjikistan","Tajikistan","Douchanbé","Dushanbe",68.77,38.56,["douchanbe"],"tj"],["764","Thaïlande","Thailand","Bangkok","Bangkok",100.5,13.76,[],"th"],["768","Togo","Togo","Lomé","Lomé",1.22,6.13,["lome"],"tg"],["776","Tonga","Tonga","Nukuʻalofa","Nukuʻalofa",-175.2,-21.14,["nukualofa","nuku alofa"],"to"],["780","Trinité-et-Tobago","Trinidad and Tobago","Port-d'Espagne","Port of Spain",-61.51,10.66,["port d espagne"],"tt"],["784","Émirats arabes unis","United Arab Emirates","Abou Dabi","Abu Dhabi",54.37,24.45,["abu dhabi"],"ae"],["788","Tunisie","Tunisia","Tunis","Tunis",10.18,36.81,[],"tn"],["792","Turquie","Turkey","Ankara","Ankara",32.85,39.93,[],"tr"],["795","Turkménistan","Turkmenistan","Achgabat","Ashgabat",58.38,37.96,["ashkhabad","achkhabad"],"tm"],["798","Tuvalu","Tuvalu","Funafuti","Funafuti",179.2,-8.52,[],"tv"],["800","Ouganda","Uganda","Kampala","Kampala",32.58,0.35,[],"ug"],["804","Ukraine","Ukraine","Kiev","Kyiv",30.52,50.45,["kyiv","kiev"],"ua"],["807","Macédoine du Nord","North Macedonia","Skopje","Skopje",21.43,42,[],"mk"],["818","Égypte","Egypt","Le Caire","Cairo",31.24,30.04,["caire","le caire"],"eg"],["826","Royaume-Uni","United Kingdom","Londres","London",-0.13,51.51,["london"],"gb"],["834","Tanzanie","Tanzania","Dodoma","Dodoma",35.74,-6.16,["dar es salaam"],"tz"],["840","États-Unis","United States","Washington","Washington, D.C.",-77.04,38.91,["washington dc","washington d c","dc"],"us"],["854","Burkina Faso","Burkina Faso","Ouagadougou","Ouagadougou",-1.52,12.37,[],"bf"],["858","Uruguay","Uruguay","Montevideo","Montevideo",-56.19,-34.9,[],"uy"],["860","Ouzbékistan","Uzbekistan","Tachkent","Tashkent",69.24,41.3,["tashkent"],"uz"],["862","Venezuela","Venezuela","Caracas","Caracas",-66.9,10.48,[],"ve"],["882","Samoa","Samoa","Apia","Apia",-171.75,-13.83,[],"ws"],["887","Yémen","Yemen","Sanaa","Sanaa",44.21,15.37,["sana'a","sanaa"],"ye"],["894","Zambie","Zambia","Lusaka","Lusaka",28.28,-15.39,[],"zm"],["548","Vanuatu","Vanuatu","Port-Vila","Port Vila",168.32,-17.73,[],"vu"],["704","Viêt Nam","Vietnam","Hanoï","Hanoi",105.85,21.03,["hanoi"],"vn"]];
+
+    // Alias acceptés pour le NOM DU PAYS (sens capitale → pays)
+    const COUNTRY_ALIASES = {
+      "840": ["usa", "us", "etats unis d amerique", "united states of america", "america", "amerique"],
+      "826": ["uk", "grande bretagne", "great britain", "angleterre"],
+      "180": ["rdc", "congo kinshasa", "drc", "dr congo", "zaire"],
+      "178": ["congo", "congo brazzaville", "republique du congo"],
+      "203": ["republique tcheque", "czech republic", "czechia"],
+      "104": ["myanmar", "burma", "birmanie"],
+      "704": ["vietnam", "viet nam"],
+      "748": ["swaziland", "eswatini"],
+      "807": ["macedoine", "macedonia"],
+      "384": ["cote d ivoire", "ivory coast"],
+      "784": ["emirats", "emirats arabes unis", "eau", "uae"],
+      "112": ["bielorussie", "belarus", "belorussie"],
+      "626": ["timor leste", "east timor", "timor oriental"],
+      "140": ["centrafrique", "rca", "republique centrafricaine"],
+      "659": ["saint kitts and nevis", "saint kitts", "saint christophe et nieves", "saint christophe"],
+      "670": ["saint vincent", "saint vincent et les grenadines"],
+      "028": ["antigua", "antigua et barbuda"],
+      "044": ["the bahamas"],
+      "270": ["the gambia"],
+      "583": ["micronesie", "fsm", "etats federes de micronesie"],
+      "598": ["papouasie", "papua new guinea", "papouasie nouvelle guinee"],
+      "678": ["sao tome", "sao tome et principe", "sao tome and principe"],
+      "336": ["saint siege", "holy see", "vatican", "cite du vatican"],
+      "528": ["hollande", "netherlands", "the netherlands"],
+      "410": ["coree du sud", "south korea", "korea"],
+      "408": ["coree du nord", "north korea"],
+      "158": ["taiwan", "republique de chine"],
+      "804": ["ukraine"],
+      "643": ["russie", "russia", "federation de russie"],
+      "729": ["soudan", "sudan"],
+      "728": ["soudan du sud", "south sudan"],
+      "276": ["allemagne", "germany", "deutschland"],
+      "380": ["italie", "italy"],
+      "724": ["espagne", "spain"],
+      "792": ["turquie", "turkey", "turkiye"],
+      "398": ["kazakhstan", "kazakstan"],
+      "417": ["kirghizistan", "kyrgyzstan", "kirghizie"],
+      "762": ["tadjikistan", "tajikistan"],
+      "860": ["ouzbekistan", "uzbekistan"],
+      "795": ["turkmenistan"],
+      "096": ["brunei", "brunei darussalam"],
+      "418": ["laos", "lao"]
+    };
+
+    const I18N = {
+      fr: {
+        title: "GéoQuiz Capitales",
+        subPC: "Pays → Capitale",
+        subCP: "Capitale → Pays",
+        subtitlePC: "Cliquez sur un pays, puis tapez sa capitale",
+        subtitleCP: "Cliquez sur un point (capitale), puis tapez le pays",
+        lvl: "Niv.",
+        lvlDesc: { 1: "(+1 lettre)", 2: "(1ère lettre)", 3: "(Tirets)", 4: "(Sans aide)" },
+        list: "Liste", rules: "Règles", reset: "Réinitialiser",
+        found: "Trouvés :",
+        loading: "Chargement de la carte du monde...",
+        selPC: "Pays sélectionné", selCP: "Capitale sélectionnée",
+        hint: "Indice", reveal: "+1 lettre",
+        phPC: "Entrez la capitale de ce pays...", phCP: "Entrez le pays de cette capitale...",
+        verify: "Vérifier",
+        wrong: "Incorrect, essayez encore !",
+        already: "a déjà été trouvé !",
+        bravo: "Bravo !",
+        capitalOf: "capitale de",
+        listTitlePC: "Liste des pays", listTitleCP: "Liste des capitales",
+        listSub: "Ordre alphabétique — cliquez pour voir sur la carte",
+        search: "Rechercher...",
+        resetTitle: "Réinitialiser la progression ?",
+        resetDesc: "Choisissez ce que vous voulez remettre à zéro.",
+        resetLevel: "Ce niveau (dans ce sens de jeu)",
+        resetSub: "Ce sens de jeu (tous les niveaux)",
+        resetAll: "Tout réinitialiser",
+        cancel: "Annuler",
+        resetDone: "Progression réinitialisée !",
+        rulesTitle: "Règles du jeu", gotIt: "Compris !",
+        victoryTitle: (l, s) => `${s === "pc" ? "Pays → Capitale" : "Capitale → Pays"} : niveau ${l} terminé !`,
+        victoryDesc: "Vous avez trouvé toutes les capitales du monde !",
+        rulesHtml: `
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">🎯 Objectif</h4>
+            <p>Retrouvez les capitales des 196 États de la carte. Majuscules, accents et tirets ne sont pas obligatoires, et les noms français ou anglais sont acceptés.</p>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1.5 text-sm">🔁 Deux sens de jeu</h4>
+            <ul class="space-y-1.5 list-disc list-inside">
+              <li><span class="font-semibold text-blue-300">Pays → Capitale :</span> cliquez sur un pays et tapez le nom de sa capitale. Les micro-États sont représentés par un petit point gris à cliquer.</li>
+              <li><span class="font-semibold text-blue-300">Capitale → Pays :</span> chaque capitale est un point sur la carte. Cliquez sur un point et tapez le nom du pays.</li>
+            </ul>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 Les 4 niveaux</h4>
+            <ul class="space-y-1.5 list-disc list-inside">
+              <li><span class="font-semibold text-blue-300">Niveau 1 :</span> bouton <em>+1 lettre</em> pour révéler la réponse lettre par lettre.</li>
+              <li><span class="font-semibold text-blue-300">Niveau 2 :</span> première lettre et longueur du mot.</li>
+              <li><span class="font-semibold text-blue-300">Niveau 3 :</span> uniquement des tirets.</li>
+              <li><span class="font-semibold text-blue-300">Niveau 4 :</span> aucun indice.</li>
+            </ul>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">ℹ️ À savoir</h4>
+            <p>Certaines capitales sont discutées : Jérusalem (Israël), Sucre (Bolivie, « La Paz » est aussi accepté), Pretoria (Afrique du Sud, Le Cap et Bloemfontein acceptés), Yamoussoukro (Côte d'Ivoire, Abidjan accepté), Dodoma (Tanzanie, Dar es Salaam accepté), Gitega (Burundi, Bujumbura accepté). La progression est sauvegardée sur votre appareil pour chaque sens et chaque niveau.</p>
+          </div>`
+      },
+      en: {
+        title: "GeoQuiz Capitals",
+        subPC: "Country → Capital",
+        subCP: "Capital → Country",
+        subtitlePC: "Click a country, then type its capital",
+        subtitleCP: "Click a dot (capital), then type the country",
+        lvl: "Lvl.",
+        lvlDesc: { 1: "(+1 letter)", 2: "(1st letter)", 3: "(Dashes)", 4: "(No hint)" },
+        list: "List", rules: "Rules", reset: "Reset",
+        found: "Found:",
+        loading: "Loading world map...",
+        selPC: "Selected country", selCP: "Selected capital",
+        hint: "Hint", reveal: "+1 letter",
+        phPC: "Enter this country's capital...", phCP: "Enter this capital's country...",
+        verify: "Check",
+        wrong: "Incorrect, try again!",
+        already: "has already been found!",
+        bravo: "Well done!",
+        capitalOf: "capital of",
+        listTitlePC: "Countries list", listTitleCP: "Capitals list",
+        listSub: "Alphabetical order — click to see it on the map",
+        search: "Search...",
+        resetTitle: "Reset progress?",
+        resetDesc: "Choose what you want to reset.",
+        resetLevel: "This level (in this game direction)",
+        resetSub: "This game direction (all levels)",
+        resetAll: "Reset everything",
+        cancel: "Cancel",
+        resetDone: "Progress has been reset!",
+        rulesTitle: "Game Rules", gotIt: "Got it!",
+        victoryTitle: (l, s) => `${s === "pc" ? "Country → Capital" : "Capital → Country"}: level ${l} complete!`,
+        victoryDesc: "You found every capital in the world!",
+        rulesHtml: `
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">🎯 Objective</h4>
+            <p>Find the capitals of the 196 states on the map. Capitalization, accents and hyphens are not required, and both French and English names are accepted.</p>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1.5 text-sm">🔁 Two game directions</h4>
+            <ul class="space-y-1.5 list-disc list-inside">
+              <li><span class="font-semibold text-blue-300">Country → Capital:</span> click a country and type its capital. Microstates appear as a small grey dot you can click.</li>
+              <li><span class="font-semibold text-blue-300">Capital → Country:</span> every capital is a dot on the map. Click a dot and type the country name.</li>
+            </ul>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1.5 text-sm">🏆 The 4 levels</h4>
+            <ul class="space-y-1.5 list-disc list-inside">
+              <li><span class="font-semibold text-blue-300">Level 1:</span> a <em>+1 letter</em> button reveals the answer letter by letter.</li>
+              <li><span class="font-semibold text-blue-300">Level 2:</span> first letter and word length.</li>
+              <li><span class="font-semibold text-blue-300">Level 3:</span> dashes only.</li>
+              <li><span class="font-semibold text-blue-300">Level 4:</span> no hint.</li>
+            </ul>
+          </div>
+          <div class="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5">
+            <h4 class="font-bold text-white mb-1 text-sm">ℹ️ Good to know</h4>
+            <p>Some capitals are debated or have several seats: Jerusalem (Israel), Sucre (Bolivia, "La Paz" also accepted), Pretoria (South Africa, Cape Town and Bloemfontein accepted), Yamoussoukro (Ivory Coast, Abidjan accepted), Dodoma (Tanzania, Dar es Salaam accepted), Gitega (Burundi, Bujumbura accepted). Progress is saved on your device for every direction and level.</p>
+          </div>`
+      }
+    };
+
+    // ------------------------------------------------------------------ données
+    const ENTRIES = DATA.map(r => ({
+      id: r[0], fr: r[1], en: r[2], capFr: r[3], capEn: r[4], lon: r[5], lat: r[6], alias: r[7], iso: r[8]
+    }));
+    const BY_ID = {};
+    ENTRIES.forEach(e => { BY_ID[e.id] = e; });
+    const TOTAL = ENTRIES.length;
+
+    const STORAGE_KEY = "geoquiz_capitales_v1";
+    const emptyFound = () => ({ 1: [], 2: [], 3: [], 4: [] });
+
+    let lang = "fr";
+    let sub = "pc"; // pc = pays → capitale, cp = capitale → pays
+    let level = 1;
+    let found = { pc: emptyFound(), cp: emptyFound() };
+    let revealed = {};
+    let selectedId = null;
+    let currentK = 1;
+
+    let svg, gLand, gDots, gLabels, zoom, projection, landSel, dotSel;
+    let mapW = 0, mapH = 0;
+
+    // ------------------------------------------------------------------ sauvegarde
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang, sub, level, found, revealed }));
+      } catch (e) { /* stockage indisponible : on joue quand même */ }
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (s.lang === "fr" || s.lang === "en") lang = s.lang;
+        if (s.sub === "pc" || s.sub === "cp") sub = s.sub;
+        if ([1, 2, 3, 4].includes(s.level)) level = s.level;
+        ["pc", "cp"].forEach(k => {
+          [1, 2, 3, 4].forEach(l => {
+            if (s.found && s.found[k] && Array.isArray(s.found[k][l])) {
+              found[k][l] = s.found[k][l].filter(id => BY_ID[id]);
+            }
+          });
+        });
+        if (s.revealed && typeof s.revealed === "object") revealed = s.revealed;
+      } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
+    }
+
+    // ------------------------------------------------------------------ texte & réponses
+    function norm(str) {
+      return String(str)
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[-'’ʻ.,]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+    const squash = s => s.replace(/\s+/g, "");
+
+    function variantsOf(raw) {
+      const out = new Set();
+      const n = norm(raw);
+      const add = s => { if (s) out.add(squash(s)); };
+      add(n);
+      add(n.replace(/^(le|la|les|l) /, ""));
+      if (/^saint /.test(n)) add("st " + n.slice(6));
+      if (/^st /.test(n)) add("saint " + n.slice(3));
+      add(n.replace(/ (city|ville)$/, ""));
+      return out;
+    }
+
+    function capName(e) { return lang === "fr" ? e.capFr : e.capEn; }
+    function countryName(e) { return lang === "fr" ? e.fr : e.en; }
+    // Ce qu'on montre à l'écran / ce qu'il faut trouver, selon le sens de jeu
+    function promptName(e) { return sub === "pc" ? countryName(e) : capName(e); }
+    function answerName(e) { return sub === "pc" ? capName(e) : countryName(e); }
+
+    function validAnswers(e) {
+      const set = new Set();
+      const feed = arr => arr.forEach(x => variantsOf(x).forEach(v => set.add(v)));
+      if (sub === "pc") {
+        feed([e.capFr, e.capEn, ...e.alias]);
+      } else {
+        feed([e.fr, e.en, ...(COUNTRY_ALIASES[e.id] || [])]);
+      }
+      return set;
+    }
+
+    function generateHint(name, lvl, id) {
+      if (lvl === 4) return "";
+      const key = sub + "|" + id;
+      const nShown = lvl === 1 ? (revealed[key] || 1) : 1;
+      let idx = 0;
+      return Array.from(name).map(ch => {
+        if (ch === " ") return "  ";
+        if (ch === "-" || ch === "'" || ch === "’" || ch === "." || ch === ",") return ch;
+        const show = (lvl === 1 && idx < nShown) || (lvl === 2 && idx === 0);
+        idx++;
+        return show ? ch : "_";
+      }).join(" ");
+    }
+    function lettersCount(name) {
+      return Array.from(name).filter(c => !" -'’.,".includes(c)).length;
+    }
+
+    function revealNext() {
+      if (!selectedId || level !== 1) return;
+      const e = BY_ID[selectedId];
+      const key = sub + "|" + selectedId;
+      const cur = revealed[key] || 1;
+      if (cur < lettersCount(answerName(e))) {
+        revealed[key] = cur + 1;
+        saveState();
+        updatePanel();
+      }
+    }
+
+    // ------------------------------------------------------------------ interface
+    const $ = id => document.getElementById(id);
+    const show = (id, on) => $(id).classList.toggle("is-hidden", !on);
+    const isOpen = id => !$(id).classList.contains("is-hidden");
+
+    function applyI18n() {
+      const t = I18N[lang];
+      document.documentElement.lang = lang;
+      document.title = "GéoQuiz — " + (lang === "fr" ? "Capitales du Monde" : "World Capitals");
+      $("ui-title").textContent = t.title;
+      $("ui-subtitle").textContent = sub === "pc" ? t.subtitlePC : t.subtitleCP;
+      $("sub-pc").textContent = t.subPC;
+      $("sub-cp").textContent = t.subCP;
+      [1, 2, 3, 4].forEach(l => {
+        $("btn-lvl-" + l).innerHTML = `${t.lvl} ${l} <span class="hidden lg:inline font-normal lvl-desc">${t.lvlDesc[l]}</span>`;
+      });
+      $("ui-list-btn").textContent = t.list;
+      $("ui-rules-btn").textContent = t.rules;
+      $("ui-reset-btn").textContent = t.reset;
+      $("ui-found-label").textContent = t.found;
+      $("ui-loading").textContent = t.loading;
+      $("ui-hint-label").textContent = t.hint;
+      $("btn-reveal").textContent = t.reveal;
+      $("ui-verify-btn").textContent = t.verify;
+      $("ui-selected-label").textContent = sub === "pc" ? t.selPC : t.selCP;
+      $("answer-input").placeholder = sub === "pc" ? t.phPC : t.phCP;
+      $("ui-list-title").textContent = sub === "pc" ? t.listTitlePC : t.listTitleCP;
+      $("ui-list-sub").textContent = t.listSub;
+      $("list-search").placeholder = t.search;
+      $("ui-rules-title").textContent = t.rulesTitle;
+      $("rules-content").innerHTML = t.rulesHtml;
+      $("ui-rules-close").textContent = t.gotIt;
+      $("ui-reset-title").textContent = t.resetTitle;
+      $("ui-reset-desc").textContent = t.resetDesc;
+      $("ui-reset-level").textContent = t.resetLevel;
+      $("ui-reset-sub").textContent = t.resetSub;
+      $("ui-reset-all").textContent = t.resetAll;
+      $("ui-reset-cancel").textContent = t.cancel;
+
+      const onCls = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap bg-blue-600 text-white shadow";
+      const offCls = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white";
+      $("sub-pc").className = sub === "pc" ? onCls : offCls;
+      $("sub-cp").className = sub === "cp" ? onCls : offCls;
+
+      const lOn = "px-2 py-1 rounded-lg text-xs font-semibold transition-all bg-blue-600 text-white";
+      const lOff = "px-2 py-1 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white";
+      $("lang-fr").className = lang === "fr" ? lOn : lOff;
+      $("lang-en").className = lang === "en" ? lOn : lOff;
+
+      [1, 2, 3, 4].forEach(l => {
+        $("btn-lvl-" + l).className = "lvl-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap " +
+          (l === level ? "bg-blue-600 text-white shadow" : "text-slate-300 hover:text-white");
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $("toast");
+      $("toast-text").textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-2");
+      el.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("opacity-0", "translate-y-2");
+        el.classList.remove("opacity-100", "translate-y-0");
+      }, 2800);
+    }
+
+    function foundSet() { return new Set(found[sub][level]); }
+
+    function updateCounters() {
+      $("found-count").textContent = foundSet().size;
+      $("total-count").textContent = TOTAL;
+    }
+
+    function refreshMap() {
+      if (!landSel) return;
+      const fs = foundSet();
+      landSel.classed("found", d => d.rid && fs.has(d.rid));
+      dotSel.classed("found", d => fs.has(d.id));
+      renderLabels();
+    }
+
+    function renderLabels() {
+      if (!gLabels) return;
+      const fs = foundSet();
+      const items = ENTRIES.filter(e => fs.has(e.id));
+      const sel = gLabels.selectAll("text").data(items, d => d.id);
+      sel.exit().remove();
+      const merged = sel.enter().append("text").attr("class", "cap-label").merge(sel);
+      merged
+        .text(d => answerName(d))
+        .attr("x", d => projection([d.lon, d.lat])[0] + 5 / currentK)
+        .attr("y", d => projection([d.lon, d.lat])[1] + 3 / currentK)
+        .style("font-size", (11 / currentK) + "px")
+        .style("stroke-width", (3 / currentK) + "px");
+      gLabels.style("display", currentK >= 2.5 ? null : "none");
+    }
+
+    function updatePanel() {
+      if (!selectedId) return;
+      const e = BY_ID[selectedId];
+      $("prompt-name").textContent = promptName(e);
+
+      const flag = $("flag-img");
+      if (sub === "pc" && e.iso) {
+        flag.src = `https://flagcdn.com/h40/${e.iso}.png`;
+        flag.alt = countryName(e);
+        flag.classList.remove("is-hidden");
+      } else {
+        flag.classList.add("is-hidden");
+        flag.removeAttribute("src");
+      }
+
+      if (level === 4) {
+        show("hint-box", false);
+      } else {
+        show("hint-box", true);
+        $("hint-text").textContent = generateHint(answerName(e), level, e.id);
+        show("btn-reveal", level === 1);
+      }
+    }
+
+    function clearSelection() {
+      if (landSel) landSel.classed("selected", false);
+      if (dotSel) dotSel.classed("selected", false);
+    }
+
+    function selectEntry(id) {
+      const e = BY_ID[id];
+      if (!e) return;
+      if (foundSet().has(id)) {
+        showToast(`${promptName(e)} ${I18N[lang].already}`);
+        return;
+      }
+      selectedId = id;
+      clearSelection();
+      if (sub === "pc") landSel.classed("selected", d => d.rid === id);
+      dotSel.classed("selected", d => d.id === id);
+      show("answer-panel", true);
+      updatePanel();
+      const input = $("answer-input");
+      input.value = "";
+      $("feedback-msg").textContent = "";
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePanel() {
+      show("answer-panel", false);
+      clearSelection();
+      selectedId = null;
+    }
+
+    function checkAnswer(ev) {
+      ev.preventDefault();
+      if (!selectedId) return;
+      const input = $("answer-input");
+      const guess = squash(norm(input.value));
+      if (!guess) return;
+      const e = BY_ID[selectedId];
+
+      if (validAnswers(e).has(guess)) {
+        const arr = found[sub][level];
+        if (!arr.includes(selectedId)) arr.push(selectedId);
+        const t = I18N[lang];
+        showToast(`${t.bravo} ${capName(e)} — ${countryName(e)}`);
+        closePanel();
+        updateCounters();
+        refreshMap();
+        saveState();
+        if (isOpen("list-modal")) renderList();
+        if (foundSet().size === TOTAL) triggerVictory();
+      } else {
+        const fb = $("feedback-msg");
+        fb.textContent = I18N[lang].wrong;
+        fb.className = "mt-2 text-xs font-medium text-rose-400";
+        const panel = $("answer-panel");
+        panel.classList.remove("animate-shake");
+        void panel.offsetWidth;
+        panel.classList.add("animate-shake");
+        input.select();
+      }
+    }
+
+    // ------------------------------------------------------------------ changements de mode
+    function setSub(s) {
+      sub = s;
+      closePanel();
+      if (svg) svg.classed("sub-pc", sub === "pc").classed("sub-cp", sub === "cp");
+      applyI18n();
+      updateCounters();
+      refreshMap();
+      if (isOpen("list-modal")) renderList();
+      saveState();
+    }
+    function setLevel(l) {
+      level = l;
+      if (selectedId && foundSet().has(selectedId)) closePanel();
+      applyI18n();
+      updateCounters();
+      refreshMap();
+      updatePanel();
+      if (isOpen("list-modal")) renderList();
+      saveState();
+    }
+    function setLang(l) {
+      lang = l;
+      applyI18n();
+      updatePanel();
+      renderLabels();
+      if (isOpen("list-modal")) renderList();
+      saveState();
+    }
+
+    // ------------------------------------------------------------------ liste
+    function toggleList() {
+      show("list-modal", !isOpen("list-modal"));
+      if (isOpen("list-modal")) renderList();
+    }
+    function renderList() {
+      const q = norm($("list-search").value || "");
+      const fs = foundSet();
+      const rows = ENTRIES
+        .map(e => ({ e, name: promptName(e) }))
+        .filter(r => !q || norm(r.name).includes(q) || (fs.has(r.e.id) && norm(answerName(r.e)).includes(q)))
+        .sort((a, b) => a.name.localeCompare(b.name, lang));
+      const box = $("list-container");
+      box.innerHTML = "";
+      rows.forEach(({ e, name }) => {
+        const ok = fs.has(e.id);
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors " +
+          (ok ? "bg-emerald-950/50 text-emerald-300 border border-emerald-800/50" : "bg-slate-800/50 text-slate-200 hover:bg-slate-700/60");
+        const left = document.createElement("span");
+        left.className = "truncate";
+        left.textContent = name;
+        const right = document.createElement("span");
+        right.className = "text-xs font-semibold text-emerald-400 truncate";
+        right.textContent = ok ? "✓ " + answerName(e) : "";
+        row.append(left, right);
+        row.addEventListener("click", () => focusOn(e.id));
+        box.appendChild(row);
+      });
+    }
+
+    function focusOn(id) {
+      const e = BY_ID[id];
+      if (!e || !svg) return;
+      const [x, y] = projection([e.lon, e.lat]);
+      const k = 6;
+      svg.transition().duration(700).call(
+        zoom.transform,
+        d3.zoomIdentity.translate(mapW / 2, mapH / 2).scale(k).translate(-x, -y)
+      );
+      selectEntry(id);
+    }
+
+    function toggleRules() { show("rules-modal", !isOpen("rules-modal")); }
+    function openReset() { show("reset-modal", true); }
+    function closeReset() { show("reset-modal", false); }
+
+    function confirmReset(scope) {
+      if (scope === "level") {
+        found[sub][level] = [];
+        Object.keys(revealed).forEach(k => { if (k.startsWith(sub + "|")) delete revealed[k]; });
+      } else if (scope === "sub") {
+        found[sub] = emptyFound();
+        Object.keys(revealed).forEach(k => { if (k.startsWith(sub + "|")) delete revealed[k]; });
+      } else {
+        found = { pc: emptyFound(), cp: emptyFound() };
+        revealed = {};
+      }
+      closePanel();
+      updateCounters();
+      refreshMap();
+      if (isOpen("list-modal")) renderList();
+      saveState();
+      closeReset();
+      showToast(I18N[lang].resetDone);
+    }
+
+    // ------------------------------------------------------------------ victoire
+    let confettiId = null;
+    function triggerVictory() {
+      const t = I18N[lang];
+      $("victory-icon").textContent = ["", "🧭", "🗺️", "🏆", "👑"][level];
+      $("victory-title").textContent = t.victoryTitle(level, sub);
+      $("victory-desc").textContent = t.victoryDesc;
+      show("victory-modal", true);
+
+      const canvas = $("celebration-canvas");
+      show("celebration-canvas", true);
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext("2d");
+      const colors = ["#f59e0b", "#fde047", "#10b981", "#3b82f6", "#ec4899", "#ffffff"];
+      const parts = Array.from({ length: 100 + level * 25 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * (2 + level),
+        vy: 2 + Math.random() * (3 + level * 0.5),
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.2,
+        c: colors[Math.floor(Math.random() * colors.length)]
+      }));
+      function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+          if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.c;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        confettiId = requestAnimationFrame(frame);
+      }
+      if (confettiId) cancelAnimationFrame(confettiId);
+      frame();
+    }
+    function closeVictory() {
+      show("victory-modal", false);
+      show("celebration-canvas", false);
+      if (confettiId) { cancelAnimationFrame(confettiId); confettiId = null; }
+    }
+
+    // ------------------------------------------------------------------ zoom
+    function zoomBy(f) { svg.transition().duration(300).call(zoom.scaleBy, f); }
+    function resetZoom() { svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity); }
+
+    function onZoom(k) {
+      currentK = k;
+      if (dotSel) {
+        dotSel.selectAll(".dot").attr("r", 3.2 / Math.pow(k, 0.85));
+        dotSel.selectAll(".hit").attr("r", 9 / k);
+      }
+      renderLabels();
+    }
+
+    // ------------------------------------------------------------------ carte
+    // Certains territoires n'ont pas d'identifiant ISO dans le fichier cartographique
+    const NAME_FIX = { "kosovo": "383", "n. cyprus": "196", "somaliland": "706" };
+    function resolveId(d) {
+      if (d.id !== undefined && d.id !== null) {
+        const p = String(d.id).padStart(3, "0");
+        if (BY_ID[p]) return p;
+        return null;
+      }
+      const nm = (d.properties && d.properties.name ? d.properties.name : "").toLowerCase();
+      return NAME_FIX[nm] || null;
+    }
+
+    const TINY_AREA_PX = 45; // en dessous : trop petit pour être cliqué confortablement
+
+    async function initMap() {
+      loadState();
+      applyI18n();
+      updateCounters();
+
+      const container = $("map-container");
+      mapW = container.clientWidth;
+      mapH = container.clientHeight;
+
+      svg = d3.select("#map-container").append("svg")
+        .attr("width", "100%").attr("height", "100%")
+        .attr("viewBox", `0 0 ${mapW} ${mapH}`)
+        .classed("sub-pc", sub === "pc").classed("sub-cp", sub === "cp");
+      const g = svg.append("g");
+      gLand = g.append("g");
+      gDots = g.append("g");
+      gLabels = g.append("g");
+
+      projection = d3.geoNaturalEarth1()
+        .scale(Math.min(mapW / 5.5, mapH / 2.8))
+        .translate([mapW / 2, mapH / 2]);
+      const path = d3.geoPath().projection(projection);
+
+      zoom = d3.zoom().scaleExtent([1, 40]).on("zoom", ev => {
+        g.attr("transform", ev.transform);
+        onZoom(ev.transform.k);
+      });
+      svg.call(zoom);
+
+      try {
+        const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json");
+        const feats = topojson.feature(world, world.objects.countries).features;
+        feats.forEach(d => { d.rid = resolveId(d); });
+
+        // Aire à l'écran de chaque État (somme de ses polygones)
+        const area = {};
+        feats.forEach(d => { if (d.rid) area[d.rid] = (area[d.rid] || 0) + path.area(d); });
+
+        landSel = gLand.selectAll("path").data(feats).enter().append("path")
+          .attr("d", path)
+          .attr("class", d => "country " + (d.rid ? "clickable" : "nodata"))
+          .on("click", (ev, d) => {
+            if (sub !== "pc" || !d.rid) return;
+            ev.stopPropagation();
+            selectEntry(d.rid);
+          });
+
+        dotSel = gDots.selectAll("g").data(ENTRIES).enter().append("g")
+          .attr("class", d => "cap-g" + (((area[d.id] || 0) < TINY_AREA_PX) ? " tiny" : ""))
+          .attr("transform", d => {
+            const p = projection([d.lon, d.lat]);
+            return `translate(${p[0]},${p[1]})`;
+          })
+          .on("click", (ev, d) => {
+            ev.stopPropagation();
+            selectEntry(d.id);
+          });
+        dotSel.append("circle").attr("class", "hit").attr("r", 9);
+        dotSel.append("circle").attr("class", "dot").attr("r", 3.2);
+
+        refreshMap();
+        show("loading-overlay", false);
+        window.__ready = true;
+      } catch (err) {
+        console.error("Erreur de chargement de la carte :", err);
+        $("loading-overlay").innerHTML =
+          '<p class="text-rose-400 font-semibold mb-2">Impossible de charger la carte.</p>' +
+          '<button onclick="location.reload()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm">Réessayer</button>';
+      }
+    }
+
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape") {
+        closePanel();
+        show("list-modal", false);
+        show("rules-modal", false);
+        show("reset-modal", false);
+      }
+    });
+    window.addEventListener("load", initMap);
+  </script>
+</body>
+</html>
